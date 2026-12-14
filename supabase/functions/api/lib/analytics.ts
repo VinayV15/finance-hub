@@ -393,7 +393,38 @@ export async function payHistory() {
   const current: any = {}
   for (const k of ['gross_annual', 'net_per_paycheck', 'retirement_pct', 'employer_match_pct', 'pay_frequency']) current[k] = cfg[k] ?? null
   current.effective = cfg.effective || (past.length ? past[past.length - 1].effective : '0000-01-01')
-  return cfg.gross_annual ? [...past, current] : past
+  // History can hold a raise that hasn't started yet, so sort everything by start date: settingsOn() picks the
+  // last one that has started.
+  const out = cfg.gross_annual ? [...past.filter((h: any) => h.effective !== current.effective), current] : past
+  return out.sort((a: any, b: any) => (a.effective < b.effective ? -1 : a.effective > b.effective ? 1 : 0))
+}
+
+/** Pay settings in effect today (a scheduled raise takes over on its start date), plus any that haven't started. */
+export async function payNow() {
+  const history = await payHistory()
+  const t0 = today()
+  return { history, current: settingsOn(t0, history), upcoming: history.filter((h) => h.effective > t0) }
+}
+
+// ---------- income you're expecting (a bonus not paid yet) ----------
+
+export interface ExpectedIncome {
+  id: string; date: string; label: string; gross: number
+  net_low: number; net_high: number   // take-home range (e.g. with and without 401(k) taken out)
+  account_id?: string | null          // where it lands; default: the account that gets most of each paycheck
+}
+
+export async function expectedIncome(): Promise<(ExpectedIncome & { received: boolean })[]> {
+  const items = (await getJson<ExpectedIncome[]>('expected_income', [])) || []
+  if (!items.length) return []
+  // Received once a bonus-sized payday shows up within a few days of the expected date.
+  const pays = await all(`SELECT t.date, k.kind, SUM(-t.amount) AS amount ${FROM}
+      WHERE k.kind IN ('paycheck','paycheck_bonus') AND t.date >= ? GROUP BY t.date, k.kind`, [addDays(items.map((i) => i.date).sort()[0], -10)])
+  const typical = (await detectedIncome()).find((e) => e.active)?.typical_paycheck || 0
+  return items.map((i) => ({
+    ...i,
+    received: pays.some((p) => Math.abs(diffDays(p.date, i.date)) <= 10 && (p.kind === 'paycheck_bonus' || (typical > 0 && p.amount - typical >= i.net_low * 0.5))),
+  }))
 }
 
 export function settingsOn(day: string, history: any[]) {
@@ -453,9 +484,28 @@ export async function retirementByPeriod(start?: string | null, end?: string | n
   return out
 }
 
+const PAY_KEYS = ['gross_annual', 'net_per_paycheck', 'retirement_pct', 'employer_match_pct', 'pay_frequency'] as const
+
+/** A scheduled raise that has started becomes "your pay"; what it replaces moves into past pay. */
+async function promoteStartedRaise(cfg: any) {
+  const t0 = today()
+  const started = (cfg.history || []).filter((h: any) => h.effective <= t0 && h.effective > (cfg.effective || '')).sort((a: any, b: any) => (a.effective < b.effective ? -1 : 1)).pop()
+  if (!started || !cfg.gross_annual) return cfg
+  const old: any = { effective: cfg.effective || '0000-01-01' }
+  for (const k of PAY_KEYS) old[k] = cfg[k] ?? null
+  const next: any = { ...cfg, history: [...cfg.history.filter((h: any) => h.effective !== started.effective), old] }
+  for (const k of PAY_KEYS) next[k] = started[k] ?? cfg[k]
+  next.effective = started.effective
+  next.annual_net = round(next.net_per_paycheck * (PERIODS_PER_YEAR[next.pay_frequency] ?? 26), 2)
+  delete next.estimated
+  await setJson('income', next)
+  return next
+}
+
 export async function incomeCheck() {
-  const cfg: any = (await getJson('income', {})) || {}
-  const b = await payBreakdown(cfg)
+  const cfg: any = await promoteStartedRaise((await getJson('income', {})) || {})
+  const pay = await payNow()
+  const b = await payBreakdown(pay.current ?? cfg)
   const yearStart = `${parts(today()).y}-01-01`
   const ytdDates = await paycheckDates(yearStart)
   const ytdTakeHome = await scalar(`SELECT COALESCE(SUM(-t.amount),0) ${FROM} WHERE k.kind IN ('paycheck','paycheck_bonus') AND t.date>=?`, [yearStart])
@@ -472,5 +522,10 @@ export async function incomeCheck() {
       warning = `This year's paychecks add up to $${Math.abs(gap).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${gap > 0 ? 'more' : 'less'} than ${n} × your take-home per paycheck.`
     }
   }
-  return { settings: cfg, breakdown: b, ytd, detected: await detectedIncome(), warning, history: await payHistory() }
+  const upcoming = await Promise.all(pay.upcoming.map(async (u: any) => {
+    const ub = await payBreakdown(u)
+    const now = b?.per_paycheck.take_home || null
+    return { ...u, breakdown: ub, take_home_change: now && ub ? round(ub.per_paycheck.take_home - now, 2) : null }
+  }))
+  return { settings: cfg, breakdown: b, ytd, detected: await detectedIncome(), warning, history: pay.history, upcoming, expected: await expectedIncome() }
 }

@@ -128,7 +128,9 @@ export function Forecast() {
           </div>
           <h3 style={{ marginTop: 'var(--s-8)' }}>How it's worked out</h3>
           <ul className="muted small fc-how">
-            <li>Paychecks repeat at your usual rhythm, split across accounts the way your last one was.</li>
+            <li>Paychecks repeat at your usual rhythm, split across accounts the way your last one was. A raise on the Income page changes them from its start date.</li>
+            <li>A bonus you're expecting counts at the low end of its take-home until it arrives.</li>
+            <li>The mortgage uses the payment due on each date, so buydown rate steps show up when they happen.</li>
             <li>Bills and regular transfers come from the Bills page, on their next expected date.</li>
             <li>Credit cards: what's left on the current statement on its due date, then your average monthly payment.</li>
           </ul>

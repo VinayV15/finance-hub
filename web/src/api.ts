@@ -133,6 +133,24 @@ export interface IncomeCheck {
   detected: Employer[]
   warning: string | null
   history: PayPeriod[]
+  upcoming?: (PayPeriod & { estimated?: boolean; breakdown: IncomeCheck['breakdown']; take_home_change: number | null })[]
+  expected?: ExpectedIncome[]
+}
+export interface ExpectedIncome { id: string; date: string; label: string; gross: number; net_low: number; net_high: number; account_id?: string | null; received: boolean }
+
+export interface TaxUnit { name: string; rate: number; exempt_pct?: number; exempt_flat?: number }
+export interface TaxBill { year: number; market: number; assessed: number; total: number; paid_on?: string | null; units?: { name: string; taxable: number; amount: number }[] }
+export interface TaxYearProjection { year: number; market: number; assessed: number; capped: boolean; total: number; monthly: number }
+export interface PropertyTax {
+  config: { account?: string; address?: string; county?: string; paid_by: 'escrow' | 'self'; due?: string; homestead_since?: number | null; cap_pct?: number; rate_change_pct?: number; units: TaxUnit[]; bills: TaxBill[] } | null
+  bills?: TaxBill[]
+  latest?: (TaxBill & { units: { name: string; taxable: number; amount: number; rate?: number }[]; effective_rate: number; effective_rate_market: number | null; monthly: number; due: string }) | null
+  combined_rate?: number
+  next?: { low: TaxYearProjection; base: TaxYearProjection; high: TaxYearProjection } | null
+  projection?: { low: TaxYearProjection[]; base: TaxYearProjection[]; high: TaxYearProjection[] } | null
+  escrow?: { taxes_monthly: number; collected_per_year: number; last_bill: number; shortfall: number; next_taxes_monthly: number; next_escrow_monthly: number; change_monthly: number; shortage_spread_monthly: number } | null
+  assumptions?: { home_value_now: number | null; growth: { base: number; low: number; high: number }; cap_pct: number; rate_change_pct: number }
+  home_value?: { value: number; source: string; area: string | null; fetched: string | null } | null
 }
 
 export interface Range { start?: string; end?: string; accounts?: string[] }
@@ -183,6 +201,7 @@ export interface Mortgage {
   payoff_original: string; payoff_projected: string; months_saved: number
   interest_original: number; interest_projected: number; interest_saved: number
   note_pi: number; current_due: number; rate_now: number
+  payment_steps?: { from: string; payment_number: number; rate: number; principal_interest: number; escrow: number; total: number; change: number }[]
   home_value: number; equity: number; ltv: number
   pmi: { request_at_balance: number; auto_at_balance: number; request_date_projected: string | null; auto_date_projected: string | null; request_date_original: string | null; monthly: number }
   payments: MortgagePayment[]

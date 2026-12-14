@@ -172,25 +172,60 @@ export async function forecast(days = 60) {
       ${analytics.FROM} WHERE k.kind='card_payment' AND t.amount > 0 AND t.date >= ? ORDER BY t.date, t.seq`, [addDays(t0, -120)])
   const events: [string, string, number, string, string][] = []
 
+  // The account that gets most of each paycheck: a raise or a bonus lands there (fixed splits stay fixed).
+  let mainPayAcct: string | null = null
   if (payRows.length) {
     const lastDay = payRows[0].date
     const split = new Map<string, number>()
     for (const r of payRows) if (r.date === lastDay) split.set(r.account_id, (split.get(r.account_id) || 0) + r.amount)
+    mainPayAcct = [...split].sort((a, b) => b[1] - a[1])[0][0]
     const emp = (await analytics.detectedIncome()).find((e) => e.active)
     const step = ({ weekly: 7, biweekly: 14, semimonthly: 15, monthly: 30 } as Record<string, number>)[emp?.frequency || ''] ?? 14
+    const history = await analytics.payHistory()
+    const netOn = (day: string) => analytics.settingsOn(day, history)?.net_per_paycheck ?? null
+    const baseNet = netOn(lastDay)
     let d = addDays(lastDay, step)
     while (d <= horizon) {
-      if (d > t0) for (const [acct, amt] of split) if (cashIds.has(acct)) events.push([d, acct, round(amt, 2), 'Paycheck', 'income'])
+      if (d > t0) {
+        const raise = baseNet != null && netOn(d) != null ? round(netOn(d)! - baseNet, 2) : 0
+        for (const [acct, amt] of split) {
+          if (!cashIds.has(acct)) continue
+          const extra = acct === mainPayAcct ? raise : 0
+          events.push([d, acct, round(amt + extra, 2), extra ? 'Paycheck (new salary)' : 'Paycheck', 'income'])
+        }
+      }
       d = addDays(d, step)
     }
   }
+
+  // Income you're expecting but haven't received (a bonus): counted at the low end of its take-home range.
+  for (const x of await analytics.expectedIncome()) {
+    const acct = x.account_id || mainPayAcct
+    if (x.received || !acct || !cashIds.has(acct) || x.date < t0 || x.date > horizon) continue
+    events.push([x.date, acct, round(x.net_low, 2), `${x.label} (expected)`, 'income'])
+  }
+
+  // Property tax you pay yourself (escrowed tax is already inside the mortgage payment).
+  try {
+    const pt = await getJson<any>('property_tax', null)
+    if (pt && pt.paid_by === 'self' && pt.bills?.length && cash.length) {
+      const last = [...pt.bills].sort((a: any, b: any) => a.year - b.year).pop()
+      const due = `${last.year + 1}-${pt.due || '01-31'}`
+      if (!last.paid_on && due >= t0 && due <= horizon) events.push([due, cash[0].account_id, -round(last.total, 2), `Property tax ${last.year}`, 'bill'])
+    }
+  } catch { /* no property tax set up */ }
+
+  const mortgageCfg = await mortgage.getConfig()
 
   for (const r of await recurring(true)) {
     if (r.dismissed || !r.active || !cashIds.has(r.account_id)) continue
     let d = r.next_date
     while (d <= horizon) {
       if (d >= t0) {
-        events.push([d, r.account_id, -r.typical, r.name, r.flow === 'spend' ? 'bill' : 'transfer'])
+        // The mortgage payment steps up with the buydown; use the payment due on that date, not today's.
+        const amt = r.kind === 'mortgage' && mortgageCfg ? mortgage.dueOn(mortgageCfg, d) : r.typical
+        const label = r.kind === 'mortgage' && amt !== r.typical ? `${r.name} (new rate)` : r.name
+        events.push([d, r.account_id, -amt, label, r.flow === 'spend' ? 'bill' : 'transfer'])
         if (cashIds.has(r.pair_account)) events.push([d, r.pair_account, r.typical, r.name, 'transfer'])
       }
       d = r.fixed_day ? addMonthsKeepDay(d, 1) : addDays(d, round(r.every_days))

@@ -45,6 +45,29 @@ function scheduledDue(cfg: any, n: number) {
   return round(pmt(cfg.original_amount, borrowerRate(cfg, n), cfg.term_months) + (cfg.escrow_monthly || 0), 2)
 }
 
+/** Payment number due on a date: the one whose due date (the 1st) is on or before it, at least 1. */
+function paymentNumberOn(cfg: any, iso: string) {
+  const f = parts(cfg.first_payment), d = parts(iso)
+  return Math.max(1, Math.min(cfg.term_months, (d.y - f.y) * 12 + (d.m - f.m) + 1))
+}
+
+/** The full monthly payment (P&I at that year's buydown rate + today's escrow) due on a date. */
+export function dueOn(cfg: any, iso: string) { return scheduledDue(cfg, paymentNumberOn(cfg, iso)) }
+
+/** Where the monthly payment changes from here on: one row per rate period, starting with the current one. */
+function paymentSteps(cfg: any, todayIso: string) {
+  const escrow = cfg.escrow_monthly || 0
+  const now = paymentNumberOn(cfg, todayIso)
+  const steps: any[] = []
+  for (let n = now; n <= cfg.term_months; n++) {
+    const rate = borrowerRate(cfg, n)
+    if (steps.length && steps[steps.length - 1].rate === rate) continue
+    const pi = round(pmt(cfg.original_amount, rate, cfg.term_months), 2)
+    steps.push({ from: addMonths(cfg.first_payment, n - 1), payment_number: n, rate, principal_interest: pi, escrow: round(escrow, 2), total: round(pi + escrow, 2) })
+  }
+  return steps.map((s, i) => ({ ...s, change: i ? round(s.total - steps[i - 1].total, 2) : 0 }))
+}
+
 let names: Map<string, string> | null = null
 
 async function actualPayments(cfg: any) {
@@ -206,6 +229,7 @@ export async function summary(plannedExtra = 0.0): Promise<any> {
     note_pi: round(pmt(cfg.original_amount, cfg.note_rate, cfg.term_months), 2),
     current_due: scheduledDue(cfg, Math.max(1, Math.min(orig.length, passed + 1))),
     rate_now: borrowerRate(cfg, Math.max(1, passed)),
+    payment_steps: paymentSteps(cfg, t0),
     home_value: homeValue,
     equity: round(homeValue - curBal, 2),
     ltv: round(curBal / value, 4),

@@ -65,6 +65,74 @@ function PlanCheckCard() {
   )
 }
 
+/** A raise that hasn't started and income you're expecting (a bonus). Both feed the cash forecast. */
+function ComingUp({ data, reload }: { data: IncomeCheck; reload: () => void }) {
+  const toast = useToast()
+  const blankRaise = { effective: '', gross_annual: '', net_per_paycheck: '', retirement_pct: String(data.settings.retirement_pct ?? ''), employer_match_pct: String(data.settings.employer_match_pct ?? '') }
+  const [raise, setRaise] = useState(blankRaise)
+  const [bonus, setBonus] = useState({ date: '', label: 'Annual bonus', gross: '', net_low: '', net_high: '' })
+  const upcoming = data.upcoming || [], expected = (data.expected || []).filter((x) => !x.received)
+  const now = data.breakdown?.per_paycheck.take_home
+
+  const addRaise = async () => {
+    try { await post('/api/income/history', { ...raise, pay_frequency: data.settings.pay_frequency || 'biweekly', estimated: true }); setRaise(blankRaise); toast('Saved. It takes over on its start date.'); reload() }
+    catch (e) { toast((e as Error).message, true) }
+  }
+  const addBonus = async () => {
+    try { await post('/api/expected_income', bonus); setBonus({ date: '', label: 'Annual bonus', gross: '', net_low: '', net_high: '' }); toast('Saved. The forecast counts it until it arrives.'); reload() }
+    catch (e) { toast((e as Error).message, true) }
+  }
+
+  return (
+    <div className="grid two section">
+      <div className="card">
+        <h2>Raise coming up</h2>
+        <p className="muted small">A new salary with a start date. Until then your current pay stays in effect; on that date it becomes your pay and the old one moves to past pay.</p>
+        {upcoming.map((u) => (
+          <div className="row" key={u.effective}>
+            <div className="row-main">
+              <div className="row-title">{money(u.gross_annual, { cents: false })} from {niceDate(u.effective)}</div>
+              <div className="muted small">{money(u.net_per_paycheck)} take-home per check{u.estimated ? ' (estimated — update after the first paycheck)' : ''} · {u.retirement_pct}% 401(k)</div>
+            </div>
+            <div className="row-amt">{u.take_home_change != null ? <span className="pos">{money(u.take_home_change, { sign: true })}/check</span> : null}
+              {u.take_home_change != null && now ? <div className="muted small">{money(u.take_home_change * (data.breakdown?.periods_per_year || 26) / 12, { cents: false, sign: true })}/mo</div> : null}</div>
+            <button className="link-btn" onClick={async () => { await del(`/api/income/history/${u.effective}`); reload() }}>Remove</button>
+          </div>
+        ))}
+        <div className="form-grid">
+          <label className="field">Starts<input className="input" type="date" value={raise.effective} onChange={(e) => setRaise({ ...raise, effective: e.target.value })} /></label>
+          <label className="field">New salary<input className="input" inputMode="decimal" value={raise.gross_annual} onChange={(e) => setRaise({ ...raise, gross_annual: e.target.value })} /></label>
+          <label className="field">Take-home / check<input className="input" inputMode="decimal" value={raise.net_per_paycheck} onChange={(e) => setRaise({ ...raise, net_per_paycheck: e.target.value })} /></label>
+          <label className="field">401(k) %<input className="input" inputMode="decimal" value={raise.retirement_pct} onChange={(e) => setRaise({ ...raise, retirement_pct: e.target.value })} /></label>
+          <button className="btn" onClick={addRaise}>Add</button>
+        </div>
+      </div>
+      <div className="card">
+        <h2>Income you're expecting</h2>
+        <p className="muted small">A bonus or other one-time pay you haven't received. The cash forecast counts the low end until it shows up in your accounts.</p>
+        {expected.length === 0 ? <div className="empty">Nothing expected.</div> : expected.map((x) => (
+          <div className="row" key={x.id}>
+            <div className="row-main">
+              <div className="row-title">{x.label} · {niceDate(x.date)}</div>
+              <div className="muted small">{money(x.gross, { cents: false })} gross</div>
+            </div>
+            <div className="row-amt">{x.net_low === x.net_high ? money(x.net_low, { cents: false }) : `${money(x.net_low, { cents: false })} – ${money(x.net_high, { cents: false })}`}<div className="muted small">take-home</div></div>
+            <button className="link-btn" onClick={async () => { await del(`/api/expected_income/${encodeURIComponent(x.id)}`); reload() }}>Remove</button>
+          </div>
+        ))}
+        <div className="form-grid">
+          <label className="field">Date<input className="input" type="date" value={bonus.date} onChange={(e) => setBonus({ ...bonus, date: e.target.value })} /></label>
+          <label className="field">What<input className="input" value={bonus.label} onChange={(e) => setBonus({ ...bonus, label: e.target.value })} /></label>
+          <label className="field">Gross<input className="input" inputMode="decimal" value={bonus.gross} onChange={(e) => setBonus({ ...bonus, gross: e.target.value })} /></label>
+          <label className="field">Take-home, low<input className="input" inputMode="decimal" value={bonus.net_low} onChange={(e) => setBonus({ ...bonus, net_low: e.target.value })} placeholder="blank = 22% + FICA" /></label>
+          <label className="field">Take-home, high<input className="input" inputMode="decimal" value={bonus.net_high} onChange={(e) => setBonus({ ...bonus, net_high: e.target.value })} /></label>
+          <button className="btn" onClick={addBonus}>Add</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function Income() {
   const toast = useToast()
   const { data, reload } = useFetch<IncomeCheck>('/api/income')
@@ -97,7 +165,8 @@ export function Income() {
     try { await post('/api/income/history', past); setPast(blankPast); toast('Saved.'); reload() } catch (e) { toast((e as Error).message, true) }
   }
   const removePast = async (eff: string) => { await del(`/api/income/history/${eff}`); reload() }
-  const history = (data?.history || []).filter((h) => h.effective !== (data?.settings.effective || ''))
+  const upcomingDates = new Set((data?.upcoming || []).map((u) => u.effective))
+  const history = (data?.history || []).filter((h) => h.effective !== (data?.settings.effective || '') && !upcomingDates.has(h.effective))
   const bonuses = (data?.detected || []).flatMap((e) => e.bonuses.map((x) => ({ ...x, employer: e.employer }))).sort((a, z) => z.date.localeCompare(a.date))
 
   const b = data?.breakdown
@@ -117,6 +186,8 @@ export function Income() {
         </div>
       )}
       {data?.warning && <div className="alert"><span><TriangleAlert size={16} aria-hidden /><span>{data.warning}</span></span></div>}
+
+      {data && <ComingUp data={data} reload={reload} />}
 
       <div className="grid two">
         <div className="card">

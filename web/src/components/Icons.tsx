@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, Banknote, ChartColumn, ChartLine, ChartNoAxesCombined, ChartPie, Check, CreditCard, Ellipsis, FileText,
+  ArrowLeftRight, Banknote, ChartColumn, Receipt, ChartLine, ChartNoAxesCombined, ChartPie, Check, CreditCard, Ellipsis, FileText,
   Flag, House, Landmark, Lock, Moon, NotebookText, Repeat, Search, ShieldCheck, Sun, Activity, Building2, type LucideIcon,
 } from 'lucide-react'
 
@@ -14,6 +14,7 @@ const MAP: Record<string, LucideIcon> = {
   review: ShieldCheck,
   income: Banknote,
   mortgage: Building2,
+  proptax: Receipt,
   accounts: Landmark,
   recurring: Repeat,
   forecast: ChartLine,

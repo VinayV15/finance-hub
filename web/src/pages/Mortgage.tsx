@@ -97,6 +97,29 @@ export function Mortgage() {
           <div className="sub">ask at {money(data.pmi.request_at_balance, { cents: false })} balance · drops on its own at {money(data.pmi.auto_at_balance, { cents: false })} ({monthYear(data.pmi.auto_date_projected)})</div></div>
       </div>
 
+      {data.payment_steps && data.payment_steps.length > 1 && (
+        <div className="card section">
+          <div className="group-head"><h2>Your payment changes</h2><span className="muted small">with today's escrow ({money(c.escrow_monthly)}/mo); escrow resets after each yearly review</span></div>
+          <div className="table-wrap">
+            <table className="data">
+              <thead><tr><th>Starting</th><th className="r">Rate</th><th className="r">Principal & interest</th><th className="r">Total payment</th><th className="r">Change</th><th className="r">Every 2 weeks</th></tr></thead>
+              <tbody>
+                {data.payment_steps.map((s, i) => (
+                  <tr key={s.from}>
+                    <td>{i === 0 ? 'Now' : monthYear(s.from)}<div className="muted small">payment #{s.payment_number}</div></td>
+                    <td className="r">{s.rate}%</td>
+                    <td className="r">{money(s.principal_interest)}</td>
+                    <td className="r"><b>{money(s.total)}</b></td>
+                    <td className={`r ${s.change > 0 ? 'neg' : ''}`}>{i === 0 ? '—' : money(s.change, { sign: true })}</td>
+                    <td className="r">{money(s.total / 2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       <HomeValueCard />
 
       <div className="card">

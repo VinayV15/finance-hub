@@ -15,6 +15,7 @@ import * as manual from './lib/manual.ts'
 import * as mortgage from './lib/mortgage.ts'
 import * as planning from './lib/planning.ts'
 import * as plaid from './lib/plaid.ts'
+import * as proptax from './lib/proptax.ts'
 
 const ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') || '').split(',').map((s) => s.trim()).filter(Boolean)
 const OWNER = (Deno.env.get('OWNER_EMAIL') || '').toLowerCase()
@@ -259,6 +260,7 @@ route('POST', '/income/history', async (c) => {
     if (!isIsoDate(b.effective)) throw new Error('date')
     entry = { effective: b.effective, gross_annual: num(b.gross_annual), net_per_paycheck: num(b.net_per_paycheck),
       retirement_pct: Number(b.retirement_pct || 0), employer_match_pct: Number(b.employer_match_pct || 0), pay_frequency: b.pay_frequency || 'biweekly' }
+    if (b.estimated) entry.estimated = true // take-home worked out before the first paycheck at this salary
   } catch { throw bad('Start date, salary, and take-home per paycheck are required.') }
   const cfg: any = (await getJson('income', {})) || {}
   cfg.history = [...(cfg.history || []).filter((h: any) => h.effective !== entry.effective), entry].sort((a: any, b: any) => (a.effective < b.effective ? -1 : 1))
@@ -270,6 +272,58 @@ route('DELETE', '/income/history/<d>', async (c) => {
   cfg.history = (cfg.history || []).filter((h: any) => h.effective !== c.params[0])
   await setJson('income', cfg)
   return await analytics.incomeCheck()
+})
+
+// Income you're expecting but haven't been paid (a bonus). Shown on Income and counted in the cash forecast.
+route('GET', '/expected_income', async () => await analytics.expectedIncome())
+route('POST', '/expected_income', async (c) => {
+  const b = (await c.body()) || {}
+  if (!isIsoDate(b.date) || !(b.label || '').trim()) throw bad('Enter a date and a name, e.g. "Annual bonus".')
+  const gross = numOr(b.gross, 'Gross amount must be a number.')
+  const lo = String(b.net_low ?? '').trim() ? numOr(b.net_low, 'Take-home must be a number.') : null
+  const hi = String(b.net_high ?? '').trim() ? numOr(b.net_high, 'Take-home must be a number.') : null
+  // Without a take-home, assume flat supplemental withholding: 22% federal + 7.65% FICA (no state tax in Texas).
+  const est = round(gross * (1 - 0.22 - 0.0765), 2)
+  const item: analytics.ExpectedIncome = {
+    id: b.id || `${b.date}-${b.label.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+    date: b.date, label: b.label.trim(), gross,
+    net_low: lo ?? hi ?? est, net_high: hi ?? lo ?? est, account_id: b.account_id || null,
+  }
+  if (item.net_low > item.net_high) [item.net_low, item.net_high] = [item.net_high, item.net_low]
+  const items = ((await getJson<analytics.ExpectedIncome[]>('expected_income', [])) || []).filter((x) => x.id !== item.id)
+  await setJson('expected_income', [...items, item].sort((a, z) => (a.date < z.date ? -1 : 1)))
+  return await analytics.expectedIncome()
+})
+route('DELETE', '/expected_income/<id>', async (c) => {
+  const items = ((await getJson<analytics.ExpectedIncome[]>('expected_income', [])) || []).filter((x) => x.id !== c.params[0])
+  await setJson('expected_income', items)
+  return await analytics.expectedIncome()
+})
+
+// ---------- property tax ----------
+
+async function propertyTax() {
+  const cfg = await getJson<proptax.PropTaxConfig>('property_tax', null)
+  const m = await mortgage.getConfig()
+  const est = m ? await home.estimate(m) : null
+  const stats = est?.stats
+  const cap = cfg?.cap_pct ?? 10
+  return {
+    ...proptax.summary(cfg, {
+      homeValueNow: est?.value ?? null,
+      // Base: the area's long-run price growth; low: values hold flat; high: up to the homestead cap every year.
+      growth: { base: stats?.expected_nominal ?? 3.5, low: 0, high: cap },
+      escrow: m ? { monthly: m.escrow_monthly || 0, taxes_monthly: m.taxes_monthly ?? null } : null,
+    }),
+    home_value: est ? { value: est.value, source: est.source, area: est.area, fetched: est.fetched } : null,
+  }
+}
+route('GET', '/property_tax', async () => await propertyTax())
+route('PUT', '/property_tax', async (c) => {
+  let cfg: proptax.PropTaxConfig
+  try { cfg = proptax.clean((await c.body()) || {}) } catch (e) { throw bad((e as Error).message) }
+  await setJson('property_tax', cfg)
+  return await propertyTax()
 })
 
 // ---------- mortgage ----------

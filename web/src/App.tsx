@@ -23,6 +23,7 @@ const Recap = lazy(() => import('./pages/Recap').then((m) => ({ default: m.Recap
 const Transactions = lazy(() => import('./pages/Transactions').then((m) => ({ default: m.Transactions })))
 const Cards = lazy(() => import('./pages/Cards').then((m) => ({ default: m.Cards })))
 const Health = lazy(() => import('./pages/Health').then((m) => ({ default: m.Health })))
+const PropertyTax = lazy(() => import('./pages/PropertyTax').then((m) => ({ default: m.PropertyTax })))
 
 const NAV = [
   { to: '/', label: 'Overview', icon: 'overview' },
@@ -39,6 +40,7 @@ const NAV = [
   { to: '/cards', label: 'Credit cards', icon: 'cards' },
   { to: '/taxes', label: 'Taxes', icon: 'taxes' },
   { to: '/mortgage', label: 'Mortgage', icon: 'mortgage' },
+  { to: '/property-tax', label: 'Property tax', icon: 'proptax' },
   { to: '/accounts', label: 'Accounts', icon: 'accounts' },
   { to: '/health', label: 'Data health', icon: 'health' },
 ] as { to: string; label: string; icon: string; section?: string }[]
@@ -156,6 +158,7 @@ function Shell() {
           <Route path="/projection" element={<Projection />} />
           <Route path="/recap" element={<Recap />} />
           <Route path="/mortgage" element={<Mortgage />} />
+          <Route path="/property-tax" element={<PropertyTax />} />
           <Route path="/accounts" element={<Accounts />} />
           <Route path="/cards" element={<Cards />} />
           <Route path="/health" element={<Health />} />
