@@ -313,7 +313,11 @@ async function propertyTax() {
       homeValueNow: est?.value ?? null,
       // Base: the area's long-run price growth; low: values hold flat; high: up to the homestead cap every year.
       growth: { base: stats?.expected_nominal ?? 3.5, low: 0, high: cap },
-      escrow: m ? { monthly: m.escrow_monthly || 0, taxes_monthly: m.taxes_monthly ?? null } : null,
+      escrow: m ? {
+        monthly: m.escrow_monthly || 0, taxes_monthly: m.taxes_monthly ?? null, insurance_monthly: m.insurance_monthly ?? null,
+        pmi_monthly: m.pmi_monthly ?? null, balance: m.escrow_balance ?? null, balance_date: m.escrow_balance_date ?? null,
+        insurance_annual: m.insurance_annual ?? null, insurance_next_due: m.insurance_next_due ?? null,
+      } : null,
     }),
     home_value: est ? { value: est.value, source: est.source, area: est.area, fetched: est.fetched } : null,
   }
@@ -336,8 +340,13 @@ route('PUT', '/mortgage', async (c) => {
   const cfg = await mortgage.getConfig()
   if (!cfg) throw bad('No mortgage set up.')
   const b = (await c.body()) || {}
-  for (const k of ['escrow_monthly', 'pmi_monthly', 'current_value']) {
-    if (k in b) cfg[k] = String(b[k]).trim() ? numOr(b[k], 'Amounts must be numbers.') : null
+  for (const k of ['escrow_monthly', 'pmi_monthly', 'current_value', 'taxes_monthly', 'insurance_monthly', 'escrow_balance', 'insurance_annual']) {
+    if (k in b) cfg[k] = String(b[k] ?? '').trim() ? numOr(b[k], 'Amounts must be numbers.') : null
+  }
+  for (const k of ['escrow_balance_date', 'insurance_next_due']) {
+    if (!(k in b)) continue
+    if (b[k] && !isIsoDate(b[k])) throw bad('Dates must be valid.')
+    cfg[k] = b[k] || null
   }
   await mortgage.saveConfig(cfg)
   mortgage.clearCache()

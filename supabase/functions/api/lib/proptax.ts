@@ -85,11 +85,63 @@ export function project(cfg: PropTaxConfig, homeValueNow: number | null, growth:
   return out
 }
 
+export interface EscrowInputs {
+  monthly: number                     // the whole escrow part of the payment (tax + insurance + PMI)
+  taxes_monthly: number | null
+  insurance_monthly?: number | null
+  pmi_monthly?: number | null
+  balance?: number | null             // escrow account balance from the servicer
+  balance_date?: string | null
+  insurance_annual?: number | null    // premium the servicer pays each year (default: insurance_monthly x 12)
+  insurance_next_due?: string | null  // next date the servicer pays it
+}
+
+const addMonth1 = (iso: string) => { const [y, m] = iso.split('-').map(Number); return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01` }
+
+/**
+ * The yearly escrow review, the way servicers do it (RESPA): after this year's tax is paid, the account must cover
+ * the next 12 months of tax + insurance and never drop below a cushion of 2 months (1/6 of a year's bills).
+ * Deposits are the tax + insurance part of each monthly payment (PMI goes in and straight back out).
+ */
+export function escrowReview(e: EscrowInputs, taxBill: { amount: number; due: string }, nextTax: number) {
+  if (e.balance == null || !e.balance_date || e.taxes_monthly == null) return null
+  const insMonthly = e.insurance_monthly || 0
+  const insAnnual = e.insurance_annual || round(insMonthly * 12, 2)
+  const deposit = e.taxes_monthly + insMonthly
+  const steps: { date: string; label: string; amount: number; balance: number }[] = []
+  let bal = e.balance
+  const add = (date: string, label: string, amount: number) => { bal = round(bal + amount, 2); steps.push({ date, label, amount: round(amount, 2), balance: bal }) }
+  // Walk from the balance date through the tax payment: monthly deposits on the 1st, the insurance premium if it
+  // comes due first, then the tax bill.
+  const events: [string, string, number][] = []
+  for (let d = addMonth1(e.balance_date); d <= taxBill.due; d = addMonth1(d)) events.push([d, 'Escrow deposit', deposit])
+  if (e.insurance_next_due && e.insurance_next_due > e.balance_date && e.insurance_next_due <= taxBill.due) events.push([e.insurance_next_due, 'Homeowners insurance', -insAnnual])
+  events.push([taxBill.due, 'Property tax', -taxBill.amount])
+  events.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+  for (const [d, l, a] of events) add(d, l, a)
+  const afterTax = bal
+  const yearBills = nextTax + insAnnual
+  const cushion = round(yearBills / 6, 2)
+  const shortage = round(Math.max(0, cushion - afterTax), 2)
+  const surplus = round(Math.max(0, afterTax - cushion), 2)
+  const base = round(yearBills / 12, 2)
+  const pmi = e.pmi_monthly || 0
+  const newMonthly = round(base + pmi + shortage / 12, 2)
+  return {
+    balance: e.balance, balance_date: e.balance_date, steps, after_tax: afterTax,
+    insurance_annual: insAnnual, insurance_next_due: e.insurance_next_due ?? null,
+    next_year_bills: round(yearBills, 2), cushion, shortage, surplus,
+    refund: surplus >= 50 ? surplus : 0, // RESPA: a surplus of $50 or more comes back as a check
+    new_escrow_monthly: newMonthly, change_monthly: round(newMonthly - e.monthly, 2),
+    shortage_monthly: round(shortage / 12, 2),
+  }
+}
+
 /** Everything the page needs. `escrow` is the mortgage's monthly escrow and the part of it set aside for taxes. */
 export function summary(cfg: PropTaxConfig | null, opts: {
   homeValueNow: number | null
   growth: { base: number; low: number; high: number }
-  escrow?: { monthly: number; taxes_monthly: number | null } | null
+  escrow?: EscrowInputs | null
 }) {
   if (!cfg) return { config: null }
   const bills = [...cfg.bills].sort((a, b) => a.year - b.year)
@@ -119,7 +171,11 @@ export function summary(cfg: PropTaxConfig | null, opts: {
   }
 
   const dueMd = cfg.due || '01-31'
+  const review = cfg.paid_by === 'escrow' && e && last && !last.paid_on
+    ? escrowReview(e, { amount: last.total, due: `${last.year + 1}-${dueMd}` }, next ? next.base.total : last.total)
+    : null
   return {
+    review,
     config: cfg,
     bills,
     latest: last ? {

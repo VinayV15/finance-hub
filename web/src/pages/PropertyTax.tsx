@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Plus, Trash2 } from 'lucide-react'
 import { AXIS, GRID } from '../components/chartStyle'
-import { put, type PropertyTax as PT, type TaxBill, type TaxUnit } from '../api'
+import { put, type Mortgage, type PropertyTax as PT, type TaxBill, type TaxUnit } from '../api'
 import { money, moneyShort, motionOK, niceDate } from '../format'
 import { useFetch, useToast } from '../hooks'
 
@@ -17,6 +17,74 @@ function TT({ active, payload, label }: { active?: boolean; payload?: { name: st
     <div className="tt">
       <div className="tt-head">{label} tax year</div>
       {payload.map((p) => <div className="tt-row" key={p.name}><span><i className="swatch" style={{ background: p.color }} />{p.name}</span><b className="num">{money(p.value, { cents: false })}</b></div>)}
+    </div>
+  )
+}
+
+/** The escrow account: today's balance, the tax and insurance it pays, and what the yearly review will do. */
+function EscrowCard({ data, reload }: { data: PT; reload: () => void }) {
+  const toast = useToast()
+  const { data: m } = useFetch<Mortgage>('/api/mortgage')
+  const [f, setF] = useState({ escrow_balance: '', escrow_balance_date: '', insurance_annual: '', insurance_next_due: '' })
+  useEffect(() => {
+    const c = m?.config
+    if (!c) return
+    const anniversary = c.closing_date ? `${new Date().getFullYear()}-${c.closing_date.slice(5)}` : ''
+    setF({
+      escrow_balance: c.escrow_balance != null ? String(c.escrow_balance) : '',
+      escrow_balance_date: c.escrow_balance_date ?? '',
+      insurance_annual: c.insurance_annual != null ? String(c.insurance_annual) : c.insurance_monthly ? (c.insurance_monthly * 12).toFixed(2) : '',
+      insurance_next_due: c.insurance_next_due ?? anniversary,
+    })
+  }, [m?.config])
+  const save = async () => {
+    try { await put('/api/mortgage', f); toast('Saved.'); reload() } catch (e) { toast((e as Error).message, true) }
+  }
+  const r = data.review
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
+
+  return (
+    <div className="grid two section">
+      <div className="card">
+        <h2>Escrow account</h2>
+        <p className="muted small">The balance from your servicer's site or statement, and when the servicer next pays your homeowners insurance premium. Leave the renewal date empty if this year's premium is already paid.</p>
+        <div className="form-grid">
+          <label className="field">Escrow balance<input className="input" inputMode="decimal" value={f.escrow_balance} onChange={set('escrow_balance')} /></label>
+          <label className="field">As of<input className="input" type="date" value={f.escrow_balance_date} onChange={set('escrow_balance_date')} /></label>
+          <label className="field">Insurance premium / year<input className="input" inputMode="decimal" value={f.insurance_annual} onChange={set('insurance_annual')} /></label>
+          <label className="field">Next premium paid on<input className="input" type="date" value={f.insurance_next_due} onChange={set('insurance_next_due')} /></label>
+        </div>
+        <div className="form-actions"><button className="btn primary" onClick={save}>Save</button></div>
+        {r && (
+          <div className="table-wrap" style={{ marginTop: 'var(--s-5)' }}>
+            <table className="data">
+              <thead><tr><th>Date</th><th>What</th><th className="r">Amount</th><th className="r">Balance</th></tr></thead>
+              <tbody>
+                <tr><td>{niceDate(r.balance_date)}</td><td>Balance today</td><td className="r">—</td><td className="r">{money(r.balance)}</td></tr>
+                {r.steps.map((s, i) => (
+                  <tr key={i}><td>{niceDate(s.date)}</td><td>{s.label}</td><td className={`r ${s.amount < 0 ? 'neg' : ''}`}>{money(s.amount, { sign: true })}</td><td className="r">{money(s.balance)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+      <div className="card">
+        <h2>Expected escrow review</h2>
+        {!r ? <div className="empty">Enter your escrow balance to see what the next review will do.</div> : (
+          <>
+            <p className="muted small">After the tax is paid, the account has to cover the next 12 months of tax and insurance ({money(r.next_year_bills, { cents: false })}) and keep a 2-month cushion ({money(r.cushion, { cents: false })}). A shortage is spread over 12 payments; a surplus of $50 or more is refunded.</p>
+            <div className="tiles" style={{ marginTop: 'var(--s-4)' }}>
+              <div className="tile"><div className="label">Left after the tax payment</div><div className="value">{money(r.after_tax, { cents: false })}</div>
+                <div className={`sub ${r.shortage ? 'neg' : 'pos'}`}>{r.shortage ? `${money(r.shortage, { cents: false })} below the cushion` : `${money(r.surplus, { cents: false })} above the cushion`}</div></div>
+              <div className="tile"><div className="label">New escrow payment</div><div className="value">{money(r.new_escrow_monthly)}</div>
+                <div className={`sub ${r.change_monthly > 0 ? 'neg' : 'pos'}`}>{money(r.change_monthly, { sign: true })}/mo{r.shortage ? ` · includes ${money(r.shortage_monthly)} shortage catch-up` : ''}</div></div>
+              {r.refund > 0 && <div className="tile"><div className="label">Refund check</div><div className="value pos">{money(r.refund, { cents: false })}</div><div className="sub">surplus over the cushion</div></div>}
+            </div>
+            <p className="muted small" style={{ marginTop: 'var(--s-3)' }}>Uses the {data.next?.base.year} expected tax bill ({money(data.next?.base.total, { cents: false })}). Servicers round and time things slightly differently, so treat this as within about $20/mo.</p>
+          </>
+        )}
+      </div>
     </div>
   )
 }
@@ -187,7 +255,9 @@ export function PropertyTax() {
         </div>
       )}
 
-      {esc && last && next && (
+      {c?.paid_by === 'escrow' && last && <EscrowCard data={data} reload={reload} />}
+
+      {esc && last && next && !data.review && (
         <div className="card section">
           <h2>What it does to your mortgage payment</h2>
           <p className="muted small">Your servicer reviews escrow once a year and resets the monthly amount to cover the latest bill. A shortage is usually spread over the next 12 payments.</p>

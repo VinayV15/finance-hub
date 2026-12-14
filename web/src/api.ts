@@ -138,6 +138,12 @@ export interface IncomeCheck {
 }
 export interface ExpectedIncome { id: string; date: string; label: string; gross: number; net_low: number; net_high: number; account_id?: string | null; received: boolean }
 
+export interface EscrowReview {
+  balance: number; balance_date: string; steps: { date: string; label: string; amount: number; balance: number }[]
+  after_tax: number; insurance_annual: number; insurance_next_due: string | null; next_year_bills: number
+  cushion: number; shortage: number; surplus: number; refund: number
+  new_escrow_monthly: number; change_monthly: number; shortage_monthly: number
+}
 export interface TaxUnit { name: string; rate: number; exempt_pct?: number; exempt_flat?: number }
 export interface TaxBill { year: number; market: number; assessed: number; total: number; paid_on?: string | null; units?: { name: string; taxable: number; amount: number }[] }
 export interface TaxYearProjection { year: number; market: number; assessed: number; capped: boolean; total: number; monthly: number }
@@ -149,6 +155,7 @@ export interface PropertyTax {
   next?: { low: TaxYearProjection; base: TaxYearProjection; high: TaxYearProjection } | null
   projection?: { low: TaxYearProjection[]; base: TaxYearProjection[]; high: TaxYearProjection[] } | null
   escrow?: { taxes_monthly: number; collected_per_year: number; last_bill: number; shortfall: number; next_taxes_monthly: number; next_escrow_monthly: number; change_monthly: number; shortage_spread_monthly: number } | null
+  review?: EscrowReview | null
   assumptions?: { home_value_now: number | null; growth: { base: number; low: number; high: number }; cap_pct: number; rate_change_pct: number }
   home_value?: { value: number; source: string; area: string | null; fetched: string | null } | null
 }
@@ -192,7 +199,8 @@ export interface Mortgage {
   config: {
     lender: string; servicer: string; original_amount: number; note_rate: number; term_months: number
     closing_date: string; first_payment: string; buydown_rates: number[]; escrow_monthly: number; pmi_monthly: number
-    taxes_monthly?: number; insurance_monthly?: number; original_value: number; appraised_value?: number; current_value?: number | null
+    taxes_monthly?: number; insurance_monthly?: number; original_value: number
+    escrow_balance?: number | null; escrow_balance_date?: string | null; insurance_annual?: number | null; insurance_next_due?: string | null; appraised_value?: number; current_value?: number | null
     checkpoints: { date: string; balance: number }[]
   } | null
   balance: number; original_balance_now: number; ahead_by: number; paid_off_pct: number
