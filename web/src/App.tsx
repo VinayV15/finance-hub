@@ -2,6 +2,7 @@ import { Fragment, Suspense, lazy, useEffect, useState } from 'react'
 import { cloud, signOut, supabase } from './cloud'
 import { SignIn } from './pages/SignIn'
 import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom'
+import { ChevronRight, Command } from 'lucide-react'
 import { Icon } from './components/Icons'
 import { QuickSearch } from './components/Search'
 import { RangeProvider, SummaryProvider, ToastProvider, useSummary } from './hooks'
@@ -58,8 +59,8 @@ function ThemeToggle({ compact = false }: { compact?: boolean }) {
   const { theme, toggle } = useTheme()
   const label = theme === 'dark' ? 'Light mode' : 'Dark mode'
   return (
-    <button className={`nav-link theme-toggle${compact ? ' compact' : ''}`} onClick={toggle} aria-label={`Switch to ${label.toLowerCase()}`}>
-      <span className="nav-ico"><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></span><span>{label}</span>
+    <button className={`nav-link theme-toggle${compact ? ' compact' : ''}`} onClick={toggle} aria-label={`Switch to ${label.toLowerCase()}`} title={label}>
+      <span className="nav-ico"><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></span><span className="nav-label">{label}</span>
     </button>
   )
 }
@@ -72,15 +73,16 @@ function More() {
   return (
     <>
       <div className="page-head"><h1>More</h1></div>
-      <div className="card">
+      <div className="card more-list">
         {NAV.filter((n) => !BOTTOM.includes(n.to)).map((n) => (
-          <NavLink key={n.to} to={n.to} className="nav-link" style={{ padding: '12px 4px' }}>
-            <span className="nav-inline"><span className="nav-ico"><Icon name={n.icon} /></span>{n.label}</span>
-            {n.to === '/review' && !!summary?.review_count ? <span className="badge warn">{summary.review_count}</span> : <span className="muted">›</span>}
+          <NavLink key={n.to} to={n.to} className="nav-link">
+            <span className="nav-ico"><Icon name={n.icon} /></span>
+            <span className="nav-label">{n.label}</span>
+            {n.to === '/review' && !!summary?.review_count ? <span className="badge warn">{summary.review_count}</span> : <ChevronRight size={16} className="muted" aria-hidden />}
           </NavLink>
         ))}
         <ThemeToggle />
-        <button className="nav-link" onClick={signOut} style={{ padding: '12px 4px' }}><span className="nav-inline"><span className="nav-ico"><Icon name="lock" /></span>{cloud ? 'Sign out' : 'Lock'}</span></button>
+        <button className="nav-link" onClick={signOut}><span className="nav-ico"><Icon name="lock" /></span><span className="nav-label">{cloud ? 'Sign out' : 'Lock'}</span></button>
       </div>
     </>
   )
@@ -94,7 +96,7 @@ function Nav({ bottom = false }: { bottom?: boolean }) {
       {items.map((n) => (
         <Fragment key={n.to}>
         {!bottom && 'section' in n && n.section && <div className="nav-section">{n.section}</div>}
-        <NavLink to={n.to} end={n.to === '/'} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+        <NavLink to={n.to} end={n.to === '/'} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`} title={n.label}>
           <span className="nav-ico"><Icon name={n.icon} /></span>
           <span className="nav-label">{n.label}</span>
           {n.to === '/review' && !!summary?.review_count && <span className="badge warn">{summary.review_count}</span>}
@@ -112,20 +114,30 @@ function Shell() {
   return (
     <div className="shell">
       <QuickSearch pages={NAV} open={search} setOpen={setSearch} />
-      <button className="search-fab" onClick={() => setSearch(true)} aria-label="Search"><Icon name="search" /></button>
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden />
+          <span>Finance Hub</span>
+          {summary && summary.env !== 'production' && <span className="badge warn">Test data</span>}
+        </div>
+        <button className="icon-btn" onClick={() => setSearch(true)} aria-label="Search"><Icon name="search" size={20} /></button>
+      </header>
       <aside className="side">
         <div className="brand">
           <span className="brand-mark" aria-hidden />
           <span>Finance Hub</span>
           {summary && summary.env !== 'production' && <span className="badge warn">Test data</span>}
         </div>
-        <button className="search-trigger" onClick={() => setSearch(true)}>
-          <Icon name="search" size={18} /><span>Search</span><kbd>{mac ? '⌘K' : 'Ctrl K'}</kbd>
+        <button className="search-trigger" onClick={() => setSearch(true)} aria-label="Search" title="Search">
+          <Icon name="search" size={16} /><span>Search</span>
+          <kbd>{mac ? <><Command size={11} aria-hidden /><span className="sr-only">Command</span>K</> : 'Ctrl K'}</kbd>
         </button>
         <Nav />
         <div className="spacer" />
-        <ThemeToggle />
-        <button className="nav-link" onClick={signOut}><span className="nav-ico"><Icon name="lock" /></span><span className="nav-label">{cloud ? 'Sign out' : 'Lock'}</span></button>
+        <div className="side-foot">
+          <ThemeToggle />
+          <button className="nav-link" onClick={signOut} title={cloud ? 'Sign out' : 'Lock'}><span className="nav-ico"><Icon name="lock" /></span><span className="nav-label">{cloud ? 'Sign out' : 'Lock'}</span></button>
+        </div>
       </aside>
       <main className="main">
         <Suspense fallback={<div className="empty">Loading…</div>}>
@@ -182,7 +194,7 @@ function useSignedIn() {
 
 export default function App() {
   const [signedIn, done] = useSignedIn()
-  if (signedIn === 'checking') return <div className="empty" style={{ paddingTop: '30vh' }}>Loading…</div>
+  if (signedIn === 'checking') return <div className="empty loading-screen">Loading…</div>
   if (signedIn === 'out') return <SignIn onDone={done} />
   if (signedIn === 'add-passkey') return <SignIn onDone={done} initialStep="add-passkey" />
   return (

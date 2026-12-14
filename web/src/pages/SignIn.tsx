@@ -80,7 +80,7 @@ export function SignIn({ onDone, initialStep = 'start' }: { onDone: () => void; 
 
         {step === 'add-passkey' && (
           <>
-            <p>You're in. Add a passkey so next time you just unlock with this device's passcode or fingerprint, no email needed.</p>
+            <p className="muted">You're in. Add a passkey so next time you just unlock with this device's passcode or fingerprint, no email needed.</p>
             <button className="btn primary big" disabled={busy} onClick={addPasskey}>Add a passkey</button>
             <button className="link-btn" onClick={() => { try { localStorage.setItem('fh.passkeyLater', '1') } catch { /* private mode */ } onDone() }}>Not now</button>
           </>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Area, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { api, put } from '../api'
+import { AXIS, GRID } from '../components/chartStyle'
 import { Num } from '../components/Viz'
 import { money, moneyShort, motionOK, niceDate } from '../format'
 import { useFetch, useToast } from '../hooks'
@@ -71,7 +72,7 @@ export function Projection() {
       <div className="card onboard">
         <h2>First, what year were you born?</h2>
         <p className="muted">Retirement accounts open up at 59½ and Medicare at 65, so the plan needs your age. It stays on this computer.</p>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+        <div className="inline-form">
           <label className="field" style={{ width: 160 }}>Birth year<input className="input" inputMode="numeric" value={birth} onChange={(e) => setBirth(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="1994" /></label>
           <button className="btn primary" disabled={birth.length !== 4} onClick={async () => { await put('/api/plan', { birth_year: +birth }); reload() }}>Start my plan</button>
         </div>
@@ -125,7 +126,7 @@ export function Projection() {
           <div className={`tile hero plan-hero${hero.ok ? '' : ' warn'}`}>
             <div className="label">Age {age0} today · planning to age {p.plan_to_age}</div>
             <div className="value">{hero.big}</div>
-            <div className="hero-delta">{hero.sub}</div>
+            <div className={`hero-delta${hero.ok ? ' up' : ''}`}>{hero.sub}</div>
             <div className="hero-foot">
               <div><b>{earlyLow ?? '75+'}</b>if returns are 2% lower</div>
               <div><b>{usd(sim.needAtRetire)}</b>a year to live on at {p.retire_age}</div>
@@ -136,7 +137,7 @@ export function Projection() {
           <div className="grid proj-grid section">
             <div className="card">
               <div className="group-head"><h2>Your accounts by age</h2>
-                <div className="legend" style={{ margin: 0 }}>
+                <div className="legend">
                   <span><i className="swatch" style={{ background: 'var(--s-invest)' }} />{data.buckets.roth401k ? 'Pre-tax 401(k)' : '401(k)'}</span>{!!data.buckets.roth401k && <span><i className="swatch" style={{ background: 'var(--c7)' }} />Roth 401(k)</span>}<span><i className="swatch" style={{ background: 'var(--c4)' }} />Roth IRA</span>
                   <span><i className="swatch" style={{ background: 'var(--s-gold)' }} />Brokerage</span><span><i className="swatch" style={{ background: 'var(--s-income)' }} />Cash</span>
                 </div></div>
@@ -146,25 +147,25 @@ export function Projection() {
                 {sim.runsOutAge && <span className="neg"><i className="lk dotted" />money runs out at {sim.runsOutAge}</span>}
               </div>
               <ResponsiveContainer width="100%" height={330}>
-                <ComposedChart data={chart} margin={{ top: 14, right: 8, bottom: 0, left: 0 }}>
+                <ComposedChart data={chart} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
                   <defs>{[['pl-401', 'var(--s-invest)'], ['pl-r401', 'var(--c7)'], ['pl-roth', 'var(--c4)'], ['pl-brok', 'var(--s-gold)'], ['pl-cash', 'var(--s-income)']].map(([id, c]) => (
-                    <linearGradient key={id} id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" style={{ stopColor: c, stopOpacity: 0.9 }} /><stop offset="100%" style={{ stopColor: c, stopOpacity: 0.4 }} /></linearGradient>))}</defs>
-                  <CartesianGrid vertical={false} stroke="var(--grid)" />
-                  <XAxis dataKey="age" tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} minTickGap={16} />
-                  <YAxis tickFormatter={moneyShort} tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} width={58} />
+                    <linearGradient key={id} id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" style={{ stopColor: c, stopOpacity: 0.7 }} /><stop offset="100%" style={{ stopColor: c, stopOpacity: 0.45 }} /></linearGradient>))}</defs>
+                  <CartesianGrid {...GRID} />
+                  <XAxis dataKey="age" {...AXIS} minTickGap={16} tickMargin={8} />
+                  <YAxis tickFormatter={moneyShort} {...AXIS} width={58} />
                   <Tooltip content={(t) => <AgeTip active={t.active} payload={t.payload as unknown as { payload: YearRow }[]} />} cursor={{ stroke: 'var(--line-strong)' }} />
-                  <ReferenceLine x={p.retire_age} stroke="var(--text)" strokeWidth={2} />
-                  {p.retire_age < 60 && <ReferenceLine x={60} stroke="var(--text-2)" strokeDasharray="5 4" strokeWidth={1.5} />}
-                  {sim.runsOutAge && <ReferenceLine x={sim.runsOutAge} stroke="var(--bad)" strokeWidth={2} strokeDasharray="2 3" />}
-                  <Area dataKey="cashPos" stackId="a" stroke="var(--s-income)" fill="url(#pl-cash)" type="monotone" isAnimationActive={motionOK} animationDuration={700} />
-                  <Area dataKey="brokerage" stackId="a" stroke="var(--s-gold)" fill="url(#pl-brok)" type="monotone" isAnimationActive={motionOK} animationDuration={700} />
-                  <Area dataKey="roth" stackId="a" stroke="var(--c4)" fill="url(#pl-roth)" type="monotone" isAnimationActive={motionOK} animationDuration={700} />
-                  <Area dataKey="roth401k" stackId="a" stroke="var(--c7)" fill="url(#pl-r401)" type="monotone" isAnimationActive={motionOK} animationDuration={700} />
-                  <Area dataKey="k401" stackId="a" stroke="var(--s-invest)" fill="url(#pl-401)" type="monotone" isAnimationActive={motionOK} animationDuration={700} />
+                  <ReferenceLine x={p.retire_age} stroke="var(--text)" strokeWidth={1.5} />
+                  {p.retire_age < 60 && <ReferenceLine x={60} stroke="var(--text-2)" strokeDasharray="5 4" strokeWidth={1.25} />}
+                  {sim.runsOutAge && <ReferenceLine x={sim.runsOutAge} stroke="var(--neg)" strokeWidth={1.5} strokeDasharray="2 3" />}
+                  <Area dataKey="cashPos" stackId="a" stroke="var(--s-income)" strokeWidth={1.25} fill="url(#pl-cash)" type="monotone" isAnimationActive={motionOK} animationDuration={500} />
+                  <Area dataKey="brokerage" stackId="a" stroke="var(--s-gold)" strokeWidth={1.25} fill="url(#pl-brok)" type="monotone" isAnimationActive={motionOK} animationDuration={500} />
+                  <Area dataKey="roth" stackId="a" stroke="var(--c4)" strokeWidth={1.25} fill="url(#pl-roth)" type="monotone" isAnimationActive={motionOK} animationDuration={500} />
+                  <Area dataKey="roth401k" stackId="a" stroke="var(--c7)" strokeWidth={1.25} fill="url(#pl-r401)" type="monotone" isAnimationActive={motionOK} animationDuration={500} />
+                  <Area dataKey="k401" stackId="a" stroke="var(--s-invest)" strokeWidth={1.25} fill="url(#pl-401)" type="monotone" isAnimationActive={motionOK} animationDuration={500} />
                 </ComposedChart>
               </ResponsiveContainer>
               {p.retire_age < 60 && (
-                <div className={`note ${sim.success ? '' : 'warn-note'}`} style={{ marginTop: 10 }}>
+                <div className={`note ${sim.success ? '' : 'warn-note'}`}>
                   <b>The years before 59½:</b> from {p.retire_age} to 59½ you can only spend cash, brokerage, and the {usd(Math.min(data.buckets.roth_basis, data.buckets.roth))}+ you've put into the Roth yourself.
                   At {p.retire_age} that's about <b>{usd(sim.accessibleAtRetire)}</b> usable vs <b>{usd(sim.lockedAtRetire)}</b> locked in the 401(k) and Roth growth.
                 </div>
@@ -234,10 +235,10 @@ export function Projection() {
             <div className="card section">
               <div className="group-head"><h2>Budgets that fund everything</h2>
                 <button className="btn primary small" disabled={!rec.rows.length} onClick={applyBudgets}>Use these budgets</button></div>
-              <p className="muted small" style={{ marginTop: -4 }}>Trims flexible categories (up to 35% each, bigger ones more) to free {usd(alloc.gap)}/mo. Housing, bills, health, and loans are left alone.</p>
-              <table className="data"><thead><tr><th>Category</th><th className="r">You average</th><th className="r">Recommended</th><th className="r">Frees up</th></tr></thead>
-                <tbody>{rec.rows.map((r) => <tr key={r.category}><td>{r.category}</td><td className="r">{usd(r.avg)}</td><td className="r"><b>{usd(r.budget)}</b></td><td className="r pos">{usd(r.avg - r.budget)}</td></tr>)}</tbody></table>
-              {rec.unmet > 1 && <p className="note" style={{ marginTop: 10 }}>Even with these cuts you're {usd(rec.unmet)}/mo short. Without more room, retirement moves to about <b>age {ageIfShort ?? '75+'}</b>, or push a goal's date later on the Goals page.</p>}
+              <p className="muted small">Trims flexible categories (up to 35% each, bigger ones more) to free {usd(alloc.gap)}/mo. Housing, bills, health, and loans are left alone.</p>
+              <div className="table-wrap"><table className="data"><thead><tr><th>Category</th><th className="r">You average</th><th className="r">Recommended</th><th className="r">Frees up</th></tr></thead>
+                <tbody>{rec.rows.map((r) => <tr key={r.category}><td>{r.category}</td><td className="r">{usd(r.avg)}</td><td className="r"><b>{usd(r.budget)}</b></td><td className="r pos">{usd(r.avg - r.budget)}</td></tr>)}</tbody></table></div>
+              {rec.unmet > 1 && <p className="note">Even with these cuts you're {usd(rec.unmet)}/mo short. Without more room, retirement moves to about <b>age {ageIfShort ?? '75+'}</b>, or push a goal's date later on the Goals page.</p>}
             </div>
           ) : (
             <div className="card section">
@@ -267,17 +268,17 @@ function NetWorthTab({ rows, p }: { rows: YearRow[]; p: Plan }) {
         <div className="card">
           <h2>Net worth by age</h2>
           <ResponsiveContainer width="100%" height={300}>
-            <ComposedChart data={data} margin={{ top: 10, right: 8, bottom: 0, left: 0 }}>
-              <defs><linearGradient id="nw2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" style={{ stopColor: 'var(--accent)', stopOpacity: 0.6 }} /><stop offset="100%" style={{ stopColor: 'var(--accent)', stopOpacity: 0 }} /></linearGradient></defs>
-              <CartesianGrid vertical={false} stroke="var(--grid)" />
-              <XAxis dataKey="age" tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} />
-              <YAxis tickFormatter={moneyShort} tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} width={58} />
+            <ComposedChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
+              <defs><linearGradient id="nw2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" style={{ stopColor: 'var(--accent)', stopOpacity: 0.2 }} /><stop offset="100%" style={{ stopColor: 'var(--accent)', stopOpacity: 0 }} /></linearGradient></defs>
+              <CartesianGrid {...GRID} />
+              <XAxis dataKey="age" {...AXIS} tickMargin={8} />
+              <YAxis tickFormatter={moneyShort} {...AXIS} width={58} />
               <Tooltip cursor={{ stroke: 'var(--line-strong)' }} content={({ active, payload }) => active && payload?.length ? (() => { const r = payload[0].payload as typeof data[0]; return (
                 <div className="tt"><div className="tt-head">Age {r.age} · {r.year}</div>
                   <div className="tt-row"><span>Accounts</span><b className="num">{usd(r.liquid)}</b></div><div className="tt-row"><span>Home equity</span><b className="num">{usd(r.home)}</b></div>
                   <div className="tt-row"><span><b>Net worth</b></span><b className="num">{usd(r.total)}</b></div></div>) })() : null} />
               <ReferenceLine x={p.retire_age} stroke="var(--accent)" strokeDasharray="4 4" />
-              <Area dataKey="total" stroke="var(--accent)" strokeWidth={2.5} fill="url(#nw2)" type="monotone" isAnimationActive={motionOK} animationDuration={700} />
+              <Area dataKey="total" stroke="var(--accent)" strokeWidth={1.75} fill="url(#nw2)" type="monotone" isAnimationActive={motionOK} animationDuration={500} />
             </ComposedChart>
           </ResponsiveContainer>
         </div>
@@ -285,7 +286,7 @@ function NetWorthTab({ rows, p }: { rows: YearRow[]; p: Plan }) {
           <h2>Milestones</h2>
           {milestones.map((m) => <div key={m.t} className="row"><div className="row-main"><div className="row-title">{moneyShort(m.t)} net worth</div></div><div className="row-amt">age {m.row!.age} · {m.row!.year}</div></div>)}
           <div className="row"><div className="row-main"><div className="row-title">Retire</div></div><div className="row-amt">age {p.retire_age}</div></div>
-          <p className="muted small">Includes home equity. The home grows at {p.home_growth?.toFixed(1)}% a year after inflation (set on the Retirement tab, from your area's long-run pace).</p>
+          <p className="muted small" style={{ marginTop: 'var(--s-4)' }}>Includes home equity. The home grows at {p.home_growth?.toFixed(1)}% a year after inflation (set on the Retirement tab, from your area's long-run pace).</p>
         </div>
       </div>
     </>

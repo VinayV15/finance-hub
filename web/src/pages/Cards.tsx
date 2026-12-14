@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ArrowRight } from 'lucide-react'
 import { put } from '../api'
 import { Num, Ring } from '../components/Viz'
 import { money, niceDate, pct } from '../format'
@@ -54,7 +55,7 @@ export function Cards() {
         <div className="tile"><div className="label">Left on the table</div><div className={`value ${t.missed_12m > 25 ? 'neg' : ''}`}><Num v={t.missed_12m} /></div>
           <div className="sub">{usd(t.off_cards)} of spending went on debit or bank transfer instead of a card</div></div>
         {t.utilization != null && <div className="tile tile-ring"><div><div className="label">Card utilization</div><div className="value">{pct(t.utilization)}</div><div className="sub">of your total limit (under 30% helps your score; under 10% is best)</div></div>
-          <Ring value={t.utilization} size={64} color={t.utilization > 0.3 ? 'var(--bad)' : t.utilization > 0.1 ? 'var(--warn)' : 'var(--good)'} label={`${pct(t.utilization)} utilization`}><span className="ring-pct">{pct(t.utilization)}</span></Ring></div>}
+          <Ring value={t.utilization} size={64} stroke={6} color={t.utilization > 0.3 ? 'var(--neg)' : t.utilization > 0.1 ? 'var(--warn)' : 'var(--pos)'} label={`${pct(t.utilization)} utilization`}><span className="ring-pct">{pct(t.utilization)}</span></Ring></div>}
       </div>
 
       <div className="card">
@@ -77,7 +78,7 @@ export function Cards() {
           </table>
         </div>
         <div className="mile-row">
-          <label className="slider" style={{ flex: 1, marginBottom: 0 }}>
+          <label className="slider">
             <span className="slider-top"><span>What a Venture X mile is worth to you</span><b>{mileValue.toFixed(2)}¢</b></span>
             <input type="range" min={0.5} max={2.5} step={0.05} value={mileValue} onChange={(e) => setMile(+e.target.value)} onMouseUp={() => saveSettings({ mile_value: mileValue })} onTouchEnd={() => saveSettings({ mile_value: mileValue })}
                    style={{ '--fill': `${((mileValue - 0.5) / 2) * 100}%` } as React.CSSProperties} />
@@ -117,13 +118,13 @@ export function Cards() {
             )}
             <p className="cc-meant">{c.meant_for}</p>
             <div className="cc-earn">{c.earn.map((e) => <span key={e.category} className="card-chip">{e.category}: {rateLabel(e)}{e.cap ? ` (to ${usd(e.cap)}/yr)` : ''}</span>)}</div>
-            <div className="grid two" style={{ gap: 12, marginTop: 10 }}>
+            <div className="grid two cc-cols">
               <div><h3>Use it for</h3><ul className="cc-list">{c.use_for.map((u) => <li key={u}>{u}</li>)}</ul></div>
               {c.avoid_for.length > 0 && <div><h3>Not for</h3><ul className="cc-list avoid">{c.avoid_for.map((u) => <li key={u}>{u}</li>)}</ul></div>}
             </div>
             {c.perks.length > 0 && (
               <>
-                <h3 style={{ marginTop: 12 }}>Perks <span className="muted small">(tap to mark the ones you use)</span></h3>
+                <h3 className="perks-head">Perks <span className="h3-aside">(tap to mark the ones you use)</span></h3>
                 <div className="perks">
                   {c.perks.map((p) => (
                     <button key={p.label} className={`perk ${p.used ? 'on' : ''}`} onClick={() => togglePerk(c, p.label, !p.used)} aria-pressed={p.used} title={p.detail}>
@@ -149,14 +150,14 @@ export function Cards() {
           <h2>Biggest missed rewards</h2>
           {data.missed.length === 0 ? <div className="empty">Every purchase was on the best card. Nice.</div> : data.missed.map((m, i) => (
             <div key={i} className="row">
-              <div className="row-main"><div className="row-title">{m.name}</div><div className="muted small">{niceDate(m.date)} · {usd(m.amount)} on {m.paid_with} → {m.best_card}</div></div>
+              <div className="row-main"><div className="row-title">{m.name}</div><div className="muted small with-ico">{niceDate(m.date)} · {usd(m.amount)} on {m.paid_with}<ArrowRight size={12} aria-label="better on" />{m.best_card}</div></div>
               <div className="row-amt neg">−{money(m.missed)}</div>
             </div>
           ))}
         </div>
         <div className="card">
           <div className="group-head"><h2>Fees & interest paid</h2><b className={data.costs.total > 0 ? 'neg' : 'pos'}>{usd(data.costs.total)}</b></div>
-          <p className="muted small" style={{ marginTop: -4 }}>Last 12 months, across cards, banks, and investment accounts.</p>
+          <p className="muted small">Last 12 months, across cards, banks, and investment accounts.</p>
           {data.costs.by_kind.length === 0 ? <div className="empty">No fees or interest. Keep paying in full.</div> : (
             <>
               {data.costs.by_kind.map((k) => <div key={k.kind} className="row"><div className="row-main"><div className="row-title">{k.kind}</div></div><div className="row-amt">{money(k.amount)}</div></div>)}

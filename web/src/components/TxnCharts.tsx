@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { money, moneyShort, motionOK, niceDate, periodLabel } from '../format'
 import { GradDefs, HBarList } from './Charts'
+import { AXIS, GRID } from './chartStyle'
 
 export interface TxnChartData {
   measure: 'spend' | 'income'
@@ -74,7 +75,7 @@ export function CategoryOverTime({ data, onPick }: { data: TxnChartData; onPick?
   }
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+      <div className="chart-head">
         <div className="legend">
           {series.map((s) => <span key={s.key}><i className="swatch" style={{ background: s.color }} />{s.key}</span>)}
         </div>
@@ -97,15 +98,15 @@ export function CategoryOverTime({ data, onPick }: { data: TxnChartData; onPick?
         </div>
       ) : (
         <ResponsiveContainer width="100%" height={300}>
-          <BarChart data={rows} stackOffset="sign" margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barCategoryGap="22%">
-            <CartesianGrid vertical={false} stroke="var(--grid)" />
-            <XAxis dataKey="month" tickFormatter={periodLabel} tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} minTickGap={12} />
-            <YAxis tickFormatter={moneyShort} tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} width={52} />
-            <ReferenceLine y={0} stroke="var(--line)" />
-            <Tooltip content={<OverTimeTip series={series} />} cursor={{ fill: 'var(--surface-2)' }} />
+          <BarChart data={rows} stackOffset="sign" margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap="24%">
+            <CartesianGrid {...GRID} />
+            <XAxis dataKey="month" tickFormatter={periodLabel} {...AXIS} minTickGap={12} tickMargin={8} />
+            <YAxis tickFormatter={moneyShort} {...AXIS} width={56} />
+            <ReferenceLine y={0} stroke="var(--line-strong)" />
+            <Tooltip content={<OverTimeTip series={series} />} cursor={{ fill: 'var(--surface-2)', opacity: 0.6 }} />
             {series.map((s, i) => (
-              <Bar key={s.key} isAnimationActive={motionOK} animationDuration={700} dataKey={s.key} stackId="a" fill={s.color} stroke="var(--surface)" strokeWidth={1.5}
-                   maxBarSize={36} radius={i === series.length - 1 ? [6, 6, 0, 0] : 0} style={{ cursor: 'pointer' }}
+              <Bar key={s.key} isAnimationActive={motionOK} animationDuration={500} dataKey={s.key} stackId="a" fill={s.color} stroke="var(--surface)" strokeWidth={1}
+                   maxBarSize={32} radius={i === series.length - 1 ? [3, 3, 0, 0] : 0} style={{ cursor: 'pointer' }}
                    onClick={(d: unknown) => { const m = (d as { payload?: MonthRow }).payload?.month; if (m) onPick?.(m, s.key === OTHER ? undefined : s.key) }} />
             ))}
           </BarChart>
@@ -181,23 +182,23 @@ export function DailyPattern({ data, start, end, onPickDay }: { data: TxnChartDa
             ))}
           </div>
         </div>
-        <div className="legend small" style={{ marginTop: 8 }}>
+        <div className="legend small" style={{ marginTop: 'var(--s-3)' }}>
           <span>Less</span>{[0, 1, 2, 3, 4, 5].map((s) => <i key={s} className={`hm-cell hm-${s}`} />)}<span>More</span>
           <span className="muted">· hover a day for its total, click to see it</span>
         </div>
       </div>
       <div>
-        <div className="muted small" style={{ marginBottom: 4 }}>Average per day of the week</div>
+        <div className="chart-caption">Average per day of the week</div>
         <ResponsiveContainer width="100%" height={200}>
-          <BarChart data={dow} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barCategoryGap="22%">
-            <CartesianGrid vertical={false} stroke="var(--grid)" />
-            <XAxis dataKey="day" tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} />
-            <YAxis tickFormatter={moneyShort} tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} width={48} />
-            <Tooltip cursor={{ fill: 'var(--surface-2)' }} content={({ active, payload }) => active && payload?.length ? (
+          <BarChart data={dow} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap="24%">
+            <CartesianGrid {...GRID} />
+            <XAxis dataKey="day" {...AXIS} tickMargin={8} />
+            <YAxis tickFormatter={moneyShort} {...AXIS} width={52} />
+            <Tooltip cursor={{ fill: 'var(--surface-2)', opacity: 0.6 }} content={({ active, payload }) => active && payload?.length ? (
               <div className="tt"><div className="tt-head">{(payload[0].payload as { day: string }).day}</div>
                 <div className="tt-row"><span>Average</span><b className="num">{money(payload[0].value as number)}</b></div></div>) : null} />
             <GradDefs />
-            <Bar isAnimationActive={motionOK} animationDuration={700} dataKey="avg" fill="url(#g-seq)" radius={[8, 8, 3, 3]} maxBarSize={32} />
+            <Bar isAnimationActive={motionOK} animationDuration={500} dataKey="avg" fill="url(#g-seq)" radius={[3, 3, 0, 0]} maxBarSize={28} />
           </BarChart>
         </ResponsiveContainer>
       </div>

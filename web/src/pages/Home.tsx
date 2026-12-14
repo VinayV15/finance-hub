@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { cloud } from '../cloud'
 import { Link, useNavigate } from 'react-router-dom'
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { ArrowDownRight, ArrowRight, ArrowUpRight, TriangleAlert, X } from 'lucide-react'
 import type { Account, Totals, Txn } from '../api'
 import { post, qs } from '../api'
 import { Icon } from '../components/Icons'
@@ -27,7 +28,7 @@ function NetWorthTip({ active, payload }: { active?: boolean; payload?: { payloa
 function Avatar({ name, category }: { name: string; category: string }) {
   const words = name.replace(/[^A-Za-z ]/g, ' ').split(' ').filter(Boolean)
   const init = ((words[0]?.[0] || '?') + (words[1]?.[0] || '')).toUpperCase()
-  return <span className="avatar" style={{ background: catColor(category) }} aria-hidden>{init}</span>
+  return <span className="avatar" style={{ '--av': catColor(category) } as React.CSSProperties} aria-hidden>{init}</span>
 }
 
 const GROUPS: { key: Account['type']; title: string; debt?: boolean }[] = [
@@ -75,7 +76,7 @@ export function Home() {
 
       {broken.map((i) => (
         <div className="alert" key={i.item_id}>
-          <span>⚠ <b>{i.institution}</b> needs you to sign in again.</span>
+          <span><TriangleAlert size={16} aria-hidden /><span><b>{i.institution}</b> needs you to sign in again.</span></span>
           <Link className="btn small" to="/accounts">Fix it</Link>
         </div>
       ))}
@@ -91,21 +92,20 @@ export function Home() {
               }}>
                 <b>{a.title}</b><span className="muted small">{a.detail}</span>
               </button>
-              <button className="alert-x" aria-label={`Dismiss: ${a.title}`} title="Dismiss"
-                      onClick={async () => { await post(`/api/alerts/${encodeURIComponent(a.id)}/dismiss`, {}); alerts.reload() }}>✕</button>
+              <button className="icon-btn alert-x" aria-label={`Dismiss: ${a.title}`} title="Dismiss"
+                      onClick={async () => { await post(`/api/alerts/${encodeURIComponent(a.id)}/dismiss`, {}); alerts.reload() }}><X size={16} aria-hidden /></button>
             </div>
           ))}
           {alerts.data.length > 4 && <button className="link-btn" onClick={() => setAllAlerts(!allAlerts)}>{allAlerts ? 'Show fewer' : `Show all ${alerts.data.length}`}</button>}
         </div>
       )}
 
-      <div className="tiles">
-        <div className="tile hero" style={{ gridColumn: '1 / -1' }}>
+      <div className="tile hero hero-block">
           <div className="hero-grid">
           <div>
           <div className="label">Net worth</div>
           <div className={`value ${s.net_worth < 0 ? 'neg' : ''}`}><Num v={s.net_worth} /></div>
-          {nwChange != null && <div className="hero-delta">{nwChange >= 0 ? '▲' : '▼'} {money(Math.abs(nwChange), { cents: false })} over the past year</div>}
+          {nwChange != null && <div className={`hero-delta ${nwChange >= 0 ? 'up' : 'down'}`}>{nwChange >= 0 ? <ArrowUpRight size={14} aria-label="Up" /> : <ArrowDownRight size={14} aria-label="Down" />}{money(Math.abs(nwChange), { cents: false })} over the past year</div>}
           <div className="hero-foot">
             <div><b>{money(s.accounts.filter((a) => a.type === 'depository').reduce((t, a) => t + (a.balance || 0), 0), { cents: false })}</b>cash</div>
             <div><b>{money(s.accounts.filter((a) => a.type === 'investment').reduce((t, a) => t + (a.balance || 0), 0), { cents: false })}</b>invested</div>
@@ -115,25 +115,26 @@ export function Home() {
           </div>
           {nwPts.length > 2 && (
             <div className="hero-chart">
-              <ResponsiveContainer width="100%" height={150}>
-                <AreaChart data={nwPts} margin={{ top: 6, right: 0, bottom: 0, left: 0 }}>
+              <ResponsiveContainer width="100%" height={160}>
+                <AreaChart data={nwPts} margin={{ top: 8, right: 0, bottom: 0, left: 0 }}>
                   <defs>
                     <linearGradient id="nw-fill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#ffffff" stopOpacity={0.45} />
-                      <stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
+                      <stop offset="0%" style={{ stopColor: 'var(--accent)', stopOpacity: 0.16 }} />
+                      <stop offset="100%" style={{ stopColor: 'var(--accent)', stopOpacity: 0 }} />
                     </linearGradient>
                   </defs>
                   <XAxis dataKey="date" hide />
                   <YAxis hide domain={['dataMin', 'dataMax']} />
-                  <Tooltip content={<NetWorthTip />} cursor={{ stroke: 'rgba(255,255,255,.5)', strokeDasharray: '3 3' }} />
-                  <Area dataKey="net_worth" type="monotone" stroke="#ffffff" strokeWidth={2.5} fill="url(#nw-fill)"
-                        isAnimationActive={motionOK} animationDuration={900} activeDot={{ r: 5, fill: '#fff', stroke: 'var(--accent-deep)', strokeWidth: 2 }} />
+                  <Tooltip content={<NetWorthTip />} cursor={{ stroke: 'var(--line-strong)', strokeDasharray: '3 3' }} />
+                  <Area dataKey="net_worth" type="monotone" stroke="var(--accent)" strokeWidth={1.75} fill="url(#nw-fill)"
+                        isAnimationActive={motionOK} animationDuration={600} activeDot={{ r: 4, fill: 'var(--accent)', stroke: 'var(--surface)', strokeWidth: 2 }} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
           )}
           </div>
-        </div>
+      </div>
+      <div className="tiles">
         <div className="tile"><div className="label"><i className="swatch" style={{ background: 'var(--s-income)' }} />Income this month</div><div className="value"><Num v={m.income} /></div>{spark('income', 'var(--s-income)')}</div>
         <div className="tile"><div className="label"><i className="swatch" style={{ background: 'var(--s-spend)' }} />Spent this month</div><div className="value"><Num v={m.spend} /></div>{spark('spend', 'var(--s-spend)')}</div>
         <div className="tile"><div className="label">Saved this month</div><div className={`value ${m.saved < 0 ? 'neg' : ''}`}><Num v={m.saved} /></div>{spark('saved', 'var(--accent)')}<div className="sub">{pct(m.savings_rate)} of income</div></div>
@@ -141,12 +142,12 @@ export function Home() {
       </div>
 
       <div className="card">
-        <div className="group-head"><h2>Last 6 months</h2><Link to="/dashboard" className="small">Full dashboard →</Link></div>
+        <div className="group-head"><h2>Last 6 months</h2><Link to="/dashboard" className="small with-ico">Full dashboard<ArrowRight size={14} aria-hidden /></Link></div>
         {cf ? <CashflowChart periods={cf.periods} height={240} onPick={drill} /> : <div className="empty">Loading…</div>}
       </div>
 
       <div className="card section">
-        <div className="group-head"><h2>Recent activity</h2><Link to="/transactions" className="small">See all</Link></div>
+        <div className="group-head"><h2>Recent activity</h2><Link to="/transactions" className="small with-ico">See all<ArrowRight size={14} aria-hidden /></Link></div>
         {!recent.data ? <div className="empty">Loading…</div> : recent.data.rows.length === 0 ? <div className="empty">No transactions yet. Link an account on the Accounts page.</div> : (
           <div className="feed">
             {recent.data.rows.map((t) => {

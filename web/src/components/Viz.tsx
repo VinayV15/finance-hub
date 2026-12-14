@@ -52,12 +52,12 @@ export function Sparkline({ values, labels, color = 'var(--accent)', height = 36
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" width="100%" height={H} onMouseMove={onMove} aria-hidden>
         <defs>
           <linearGradient id={`sp${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" style={{ stopColor: color, stopOpacity: 0.35 }} />
+            <stop offset="0%" style={{ stopColor: color, stopOpacity: 0.16 }} />
             <stop offset="100%" style={{ stopColor: color, stopOpacity: 0 }} />
           </linearGradient>
         </defs>
         <path d={`${line} L${W},${H} L0,${H} Z`} fill={`url(#sp${id})`} />
-        <path d={line} fill="none" stroke={color} strokeWidth={1.8} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+        <path d={line} fill="none" stroke={color} strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
         {hover != null && <line x1={x(hi)} x2={x(hi)} y1={0} y2={H} stroke="var(--line-strong)" vectorEffect="non-scaling-stroke" />}
       </svg>
       <span className="spark-dot" style={{ left: `${(x(hi) / W) * 100}%`, top: y(values[hi]), background: color }} />
@@ -76,7 +76,7 @@ export function Ring({ value, pace, size = 64, stroke = 7, color = 'var(--accent
   return (
     <div className="ring" style={{ width: size, height: size }} role="img" aria-label={label ?? `${pct(value)} done`}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-sunk)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-2)" strokeWidth={stroke} />
         {shown > 0.005 && <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round"
                 strokeDasharray={`${shown * c} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />}
         {tick != null && (
@@ -125,8 +125,8 @@ export function MoneyFlow({ sources, outs }: { sources: FlowNode[]; outs: FlowNo
         <defs>
           {[...L, ...R].map((n, i) => (
             <linearGradient key={i} id={`fl${i}`} x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0%" style={{ stopColor: i < L.length ? n.color : 'var(--accent)', stopOpacity: 0.55 }} />
-              <stop offset="100%" style={{ stopColor: i < L.length ? 'var(--accent)' : n.color, stopOpacity: 0.55 }} />
+              <stop offset="0%" style={{ stopColor: i < L.length ? n.color : 'var(--accent)', stopOpacity: 0.38 }} />
+              <stop offset="100%" style={{ stopColor: i < L.length ? 'var(--accent)' : n.color, stopOpacity: 0.38 }} />
             </linearGradient>
           ))}
         </defs>
@@ -142,17 +142,17 @@ export function MoneyFlow({ sources, outs }: { sources: FlowNode[]; outs: FlowNo
                        onMouseEnter={() => setHover(n.label)} onMouseLeave={() => setHover(null)} onClick={n.onClick}
                        style={{ cursor: n.onClick ? 'pointer' : 'default' }}><title>{`${n.label}: ${money(n.amount, { cents: false })} (${share(n.amount)})`}</title></path>
         })}
-        <rect x={xM} y={midY} width={nodeW} height={midH} rx={5} fill="var(--accent)" />
+        <rect x={xM} y={midY} width={nodeW} height={midH} rx={2} fill="var(--accent)" />
         {L.map((n, i) => (
           <g key={`ln${i}`} className="flow-label">
-            <rect x={xL} y={n.y} width={nodeW} height={n.h} rx={4} fill={n.color} />
+            <rect x={xL} y={n.y} width={nodeW} height={n.h} rx={2} fill={n.color} />
             <text x={xL - 10} y={n.y + n.h / 2 + (n.h >= 40 ? -4 : 5)} textAnchor="end" className="fl-name">{n.label}{n.h < 40 && <tspan className="fl-amt">{`  ${money(n.amount, { cents: false })}`}</tspan>}</text>
             {n.h >= 40 && <text x={xL - 10} y={n.y + n.h / 2 + 13} textAnchor="end" className="fl-amt">{money(n.amount, { cents: false })}</text>}
           </g>
         ))}
         {R.map((n, i) => (
           <g key={`rn${i}`} className={`flow-label${n.onClick ? ' clickable' : ''}`} onClick={n.onClick}>
-            <rect x={xR} y={n.y} width={nodeW} height={n.h} rx={4} fill={n.color} />
+            <rect x={xR} y={n.y} width={nodeW} height={n.h} rx={2} fill={n.color} />
             <text x={xR + nodeW + 10} y={n.y + n.h / 2 + (n.h >= 40 ? -4 : 5)} className="fl-name">{n.label}</text>
             {n.h >= 40 && <text x={xR + nodeW + 10} y={n.y + n.h / 2 + 13} className="fl-amt">{money(n.amount, { cents: false })} · {share(n.amount)}</text>}
             {n.h < 40 && <text x={W - 4} y={n.y + n.h / 2 + 5} textAnchor="end" className="fl-amt">{money(n.amount, { cents: false })}</text>}

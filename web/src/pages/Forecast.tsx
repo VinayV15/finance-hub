@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Area, ComposedChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { TriangleAlert } from 'lucide-react'
 import { put } from '../api'
+import { AXIS, GRID } from '../components/chartStyle'
 import { Num } from '../components/Viz'
 import { money, moneyShort, motionOK, niceDate } from '../format'
 import { useFetch, useToast } from '../hooks'
@@ -61,7 +63,7 @@ export function Forecast() {
           <button key={a.account_id} className={`tile clickable fc-tile${sel === a.account_id ? ' on' : ''}`} onClick={() => setPick(a.account_id)}>
             <div className="label">{a.institution} · {a.name}</div>
             <div className="value"><Num v={a.balance} /></div>
-            {a.low && <div className={`sub ${a.warn ? 'neg' : ''}`}>{a.warn ? '⚠ ' : ''}lowest {money(a.low.balance, { cents: false })} on {niceDate(a.low.date)}</div>}
+            {a.low && <div className={`sub ${a.warn ? 'neg with-ico' : ''}`}>{a.warn ? <TriangleAlert size={14} aria-label="Warning" /> : null}<span>lowest {money(a.low.balance, { cents: false })} on {niceDate(a.low.date)}</span></div>}
           </button>
         ))}
         <button className={`tile clickable fc-tile${sel === 'total' ? ' on' : ''}`} onClick={() => setPick('total')}>
@@ -72,7 +74,7 @@ export function Forecast() {
       </div>
 
       {acct?.warn && (
-        <div className="alert"><span>⚠ {acct.name} is projected to drop to <b>{money(acct.low!.balance, { cents: false })}</b> on {niceDate(acct.low!.date)}, below your {money(data.low_threshold, { cents: false })} warning level. Move money in before then.</span></div>
+        <div className="alert"><span><TriangleAlert size={16} aria-hidden /><span>{acct.name} is projected to drop to <b>{money(acct.low!.balance, { cents: false })}</b> on {niceDate(acct.low!.date)}, below your {money(data.low_threshold, { cents: false })} warning level. Move money in before then.</span></span></div>
       )}
 
       <div className="card">
@@ -80,21 +82,21 @@ export function Forecast() {
           <span className="muted small">lowest point {money(lowPt?.bal, { cents: false })} on {lowPt ? niceDate(lowPt.date) : '—'}</span></div>
         {sel !== 'total' && <div className="line-key"><span><i className="lk warn" />your {money(data.low_threshold, { cents: false })} warning level</span></div>}
         <ResponsiveContainer width="100%" height={300}>
-          <ComposedChart data={series} margin={{ top: 10, right: 8, bottom: 0, left: 0 }}>
+          <ComposedChart data={series} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id="fc-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" style={{ stopColor: 'var(--accent)', stopOpacity: 0.45 }} />
+                <stop offset="0%" style={{ stopColor: 'var(--accent)', stopOpacity: 0.16 }} />
                 <stop offset="100%" style={{ stopColor: 'var(--accent)', stopOpacity: 0 }} />
               </linearGradient>
             </defs>
-            <CartesianGrid vertical={false} stroke="var(--grid)" />
-            <XAxis dataKey="date" tickFormatter={(d) => niceDate(d)} tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} minTickGap={30} />
-            <YAxis tickFormatter={moneyShort} tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} width={56} />
-            {sel !== 'total' && <ReferenceLine y={data.low_threshold} stroke="var(--warn)" strokeDasharray="5 4" strokeWidth={1.5} />}
+            <CartesianGrid {...GRID} />
+            <XAxis dataKey="date" tickFormatter={(d) => niceDate(d)} {...AXIS} minTickGap={30} tickMargin={8} />
+            <YAxis tickFormatter={moneyShort} {...AXIS} width={56} />
+            {sel !== 'total' && <ReferenceLine y={data.low_threshold} stroke="var(--warn)" strokeDasharray="5 4" strokeWidth={1.25} />}
             <ReferenceLine y={0} stroke="var(--line-strong)" />
             <Tooltip content={(p) => <FcTip active={p.active} payload={p.payload as unknown as { payload: { date: string; bal: number } }[]} byDay={byDay} />} cursor={{ stroke: 'var(--line-strong)' }} />
-            <Area type="stepAfter" dataKey="bal" stroke="var(--accent)" strokeWidth={2.5} fill="url(#fc-fill)"
-                  isAnimationActive={motionOK} animationDuration={800} activeDot={{ r: 5, stroke: 'var(--surface)', strokeWidth: 2 }} />
+            <Area type="stepAfter" dataKey="bal" stroke="var(--accent)" strokeWidth={1.75} fill="url(#fc-fill)"
+                  isAnimationActive={motionOK} animationDuration={500} activeDot={{ r: 4, fill: 'var(--accent)', stroke: 'var(--surface)', strokeWidth: 2 }} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
@@ -117,14 +119,14 @@ export function Forecast() {
         </div>
         <div className="card">
           <h2>Warning level</h2>
-          <p className="muted small" style={{ marginTop: -4 }}>You'll get an alert on Overview when any cash account is projected to fall below this in the next 30 days.</p>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+          <p className="muted small">You'll get an alert on Overview when any cash account is projected to fall below this in the next 30 days.</p>
+          <div className="inline-form">
             <label className="field" style={{ width: 160 }}>Warn me below
               <input className="input" inputMode="decimal" placeholder={String(data.low_threshold)} value={low} onChange={(e) => setLow(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && low && saveLow()} />
             </label>
             <button className="btn" disabled={!low} onClick={saveLow}>Save</button>
           </div>
-          <h3 style={{ marginTop: 18 }}>How it's worked out</h3>
+          <h3 style={{ marginTop: 'var(--s-8)' }}>How it's worked out</h3>
           <ul className="muted small fc-how">
             <li>Paychecks repeat at your usual rhythm, split across accounts the way your last one was.</li>
             <li>Bills and regular transfers come from the Bills page, on their next expected date.</li>

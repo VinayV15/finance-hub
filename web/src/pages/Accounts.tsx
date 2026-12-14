@@ -1,5 +1,6 @@
 import { cloud, supabase } from '../cloud'
 import { useEffect, useState } from 'react'
+import { ArrowRight, ChevronRight, CircleCheck, Plus, RefreshCw, TriangleAlert } from 'lucide-react'
 import { api, del, post, put, type Coverage, type Rule } from '../api'
 import { FLOW_LABEL, ago, money, niceDate } from '../format'
 import { useFetch, useSummary, useToast } from '../hooks'
@@ -24,6 +25,11 @@ function loadPlaid(): Promise<void> {
   })
 }
 
+/** A menu path ("App > Settings > ..."), with chevron icons between the steps. */
+function Path({ steps }: { steps: string[] }) {
+  return <>{steps.map((s, i) => <span key={s}>{i > 0 && <ChevronRight size={12} className="ico" aria-label="then" />}{s}</span>)}</>
+}
+
 /** How far back each account's history goes. A new account's short history is expected, not a gap. */
 function HistoryCard() {
   const { data, reload } = useFetch<Coverage[]>('/api/coverage')
@@ -36,9 +42,9 @@ function HistoryCard() {
   return (
     <div className="card">
       <h2>How far back each account goes</h2>
-      <p className="muted small" style={{ marginTop: -4 }}>Banks share up to 2 years. If an account is newer than that, mark when you opened it so the app doesn't treat its short history as missing data.</p>
+      <p className="muted small">Banks share up to 2 years. If an account is newer than that, mark when you opened it so the app doesn't treat its short history as missing data.</p>
       {data.map((c) => (
-        <div className="row" key={c.account_id}>
+        <div className="row wrap" key={c.account_id}>
           <div className="row-main">
             <div className="row-title">{c.institution} {c.name}</div>
             <div className="muted small">{c.first ? `${c.n.toLocaleString()} transactions since ${niceDate(c.first)}` : 'No transactions yet'}
@@ -46,7 +52,7 @@ function HistoryCard() {
           </div>
           {edit?.id === c.account_id ? (
             <>
-              <input className="input" type="date" value={edit.date} onChange={(e) => setEdit({ ...edit, date: e.target.value })} style={{ width: 150 }} />
+              <input className="input" type="date" value={edit.date} onChange={(e) => setEdit({ ...edit, date: e.target.value })} style={{ width: 160 }} aria-label="Opened on" />
               <button className="btn small" onClick={() => save(c.account_id, edit.date || null)}>Save</button>
               {c.opened_marked && <button className="link-btn" onClick={() => save(c.account_id, null)}>Clear</button>}
             </>
@@ -137,7 +143,7 @@ export function Accounts() {
     <>
       <div className="page-head">
         <div><h1>Accounts</h1><div className="muted small">Refreshed {ago(s.last_sync)}</div></div>
-        <button className="btn" onClick={syncNow} disabled={syncing}>{syncing ? 'Refreshing…' : 'Refresh now'}</button>
+        <button className="btn" onClick={syncNow} disabled={syncing}><RefreshCw size={16} aria-hidden />{syncing ? 'Refreshing…' : 'Refresh now'}</button>
       </div>
 
       <div className="card">
@@ -146,18 +152,20 @@ export function Accounts() {
           <div className="row" key={i.item_id}>
             <div className="row-main">
               <div className="row-title">{i.institution}</div>
-              <div className="muted small">{i.status === 'ok' ? `✓ Working · synced ${ago(i.last_synced)}` : `⚠ ${i.status}: ${i.error || ''}`}</div>
+              <div className="muted small">{i.status === 'ok'
+                ? <span className="with-ico"><CircleCheck size={14} className="pos" aria-hidden />Working · synced {ago(i.last_synced)}</span>
+                : <span className="with-ico"><TriangleAlert size={14} className="neg" aria-hidden />{i.status}: {i.error || ''}</span>}</div>
             </div>
             {i.status !== 'ok' && <button className="btn small" onClick={() => link(undefined, i.item_id)}>Sign in again</button>}
           </div>
         ))}
-        <div className="note" style={{ marginTop: 12 }}>
+        <div className="note">
           {cloud ? 'Linking a bank opens its sign-in in a pop-up; allow pop-ups if nothing appears.' : "Add a new login from your Mac's browser."} {s.env === 'production' && <b>Each new login uses 1 of your 10 free Plaid links, forever ({s.items.length} used).</b>}
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-          <button className="btn primary" onClick={() => link('bank')}>+ Bank or credit card</button>
-          <button className="btn primary" onClick={() => link('investment')}>+ Investing or 401k</button>
-          <button className="btn primary" onClick={() => link('loan')}>+ Mortgage or loan</button>
+        <div className="form-actions">
+          <button className="btn primary" onClick={() => link('bank')}><Plus size={16} aria-hidden />Bank or credit card</button>
+          <button className="btn" onClick={() => link('investment')}><Plus size={16} aria-hidden />Investing or 401k</button>
+          <button className="btn" onClick={() => link('loan')}><Plus size={16} aria-hidden />Mortgage or loan</button>
         </div>
       </div>
 
@@ -166,12 +174,12 @@ export function Accounts() {
       <div className="grid two section">
         <div className="card">
           <h2>Import Venmo</h2>
-          <p className="muted small" style={{ marginTop: -4 }}>Venmo app → Me → Settings → Statements → pick a month → Download CSV. Re-importing a month is safe.</p>
-          <input type="file" accept=".csv,text/csv" onChange={(e) => { importVenmo(e.target.files?.[0]); e.target.value = '' }} />
+          <p className="muted small"><Path steps={['Venmo app', 'Me', 'Settings', 'Statements', 'pick a month', 'Download CSV']} />. Re-importing a month is safe.</p>
+          <input type="file" accept=".csv,text/csv" aria-label="Venmo CSV" onChange={(e) => { importVenmo(e.target.files?.[0]); e.target.value = '' }} />
           {!cloud && <>
-            <h2 style={{ marginTop: 18 }}>Import Wealthfront statements</h2>
-            <p className="muted small" style={{ marginTop: -4 }}>Wealthfront → Documents → Statements → Cash Account monthly PDFs. Select several at once. Anything Plaid already has is skipped, and re-importing is safe.</p>
-            <input type="file" accept="application/pdf,.pdf" multiple onChange={(e) => { importStatements(e.target.files); e.target.value = '' }} />
+            <h2 style={{ marginTop: 'var(--s-8)' }}>Import Wealthfront statements</h2>
+            <p className="muted small"><Path steps={['Wealthfront', 'Documents', 'Statements', 'Cash Account monthly PDFs']} />. Select several at once. Anything Plaid already has is skipped, and re-importing is safe.</p>
+            <input type="file" accept="application/pdf,.pdf" multiple aria-label="Wealthfront statements" onChange={(e) => { importStatements(e.target.files); e.target.value = '' }} />
           </>}
         </div>
 
@@ -190,7 +198,7 @@ export function Accounts() {
             <button className="btn primary" type="submit">Save</button>
           </form>
           {manual.map((a) => (
-            <div className="row" key={a.account_id}>
+            <div className="row wrap" key={a.account_id}>
               <div className="row-main"><div className="row-title">{a.name}</div><div className="muted small">{a.institution} · updated {ago(a.updated_at)}</div></div>
               <div className="row-amt">{money(a.balance)}</div>
               {a.source === 'manual' && <button className="link-btn" onClick={() => { setEditing(a.account_id); setForm({ name: a.name, institution: a.institution || '', type: a.type, balance: String(a.balance ?? '') }) }}>Edit</button>}
@@ -204,12 +212,12 @@ export function Accounts() {
 
       <div className="card section">
         <h2>Your rules</h2>
-        <p className="muted small" style={{ marginTop: -4 }}>Made from the transaction editor ("do this for every transaction like it").</p>
+        <p className="muted small">Made from the transaction editor ("do this for every transaction like it").</p>
         {(rules.data || []).length === 0 ? <div className="empty">No rules yet.</div> : (rules.data || []).map((r) => (
           <div className="row" key={r.id}>
             <div className="row-main">
               <div className="row-title">Name contains "{r.pattern}"</div>
-              <div className="muted small">{r.direction === 'out' ? 'Money out' : r.direction === 'in' ? 'Money in' : 'Either direction'} → {r.set_flow ? FLOW_LABEL[r.set_flow] : 'keep type'}{r.set_category ? ` · ${r.set_category}` : ''}</div>
+              <div className="muted small with-ico">{r.direction === 'out' ? 'Money out' : r.direction === 'in' ? 'Money in' : 'Either direction'}<ArrowRight size={14} aria-label="becomes" />{r.set_flow ? FLOW_LABEL[r.set_flow] : 'keep type'}{r.set_category ? ` · ${r.set_category}` : ''}</div>
             </div>
             <button className="link-btn" onClick={async () => { await del(`/api/rules/${r.id}`); rules.reload(); reload() }}>Delete</button>
           </div>
@@ -259,7 +267,7 @@ function PasskeysCard() {
   return (
     <div className="card section">
       <div className="group-head"><h2>Sign-in passkeys</h2><button className="btn small" onClick={add}>Add this device</button></div>
-      <p className="muted small" style={{ marginTop: -4 }}>Each device you use gets its own passkey. Remove one if you lose that device; you can always sign in with an email code.</p>
+      <p className="muted small">Each device you use gets its own passkey. Remove one if you lose that device; you can always sign in with an email code.</p>
       {keys == null ? <div className="empty">Loading…</div> : keys.length === 0 ? <div className="empty">No passkeys yet. Add one on each device you use.</div> : keys.map((k) => (
         <div className="row" key={k.id}>
           <div className="row-main"><div className="row-title">{k.friendly_name || 'Passkey'}</div><div className="muted small">added {k.created_at.slice(0, 10)}</div></div>

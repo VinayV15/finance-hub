@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { ChevronLeft, ChevronRight, CircleCheck, Gauge, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { post, put, qs, type BudgetMonth, type BudgetRow } from '../api'
 import { money, periodLabel } from '../format'
 import { useFetch, useRange, useToast } from '../hooks'
@@ -11,11 +12,11 @@ const shiftMonth = (m: string, n: number) => {
 }
 const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
 
-const STATUS = {
-  over: { icon: '⚠', label: 'Over', color: 'var(--bad)' },
-  ahead_of_pace: { icon: '◔', label: 'Ahead of pace', color: 'var(--warn)' },
-  ok: { icon: '✓', label: 'On track', color: 'var(--good)' },
-} as const
+const STATUS: Record<'over' | 'ahead_of_pace' | 'ok', { Icon: LucideIcon; label: string; tone: 'bad' | 'warn' | 'good' }> = {
+  over: { Icon: TriangleAlert, label: 'Over', tone: 'bad' },
+  ahead_of_pace: { Icon: Gauge, label: 'Ahead of pace', tone: 'warn' },
+  ok: { Icon: CircleCheck, label: 'On track', tone: 'good' },
+}
 
 /** One category: spent vs. limit, with a tick showing where you'd be if you spent evenly all month. */
 function Bar({ r, pace, onEdit, onOpen }: { r: BudgetRow; pace: number; onEdit: (v: string) => void; onOpen: () => void }) {
@@ -23,25 +24,25 @@ function Bar({ r, pace, onEdit, onOpen }: { r: BudgetRow; pace: number; onEdit: 
   useEffect(() => setVal(r.budget != null ? String(r.budget) : ''), [r.budget])
   const b = r.budget || 0
   const st = r.status ? STATUS[r.status] : null
-  const fill = r.status === 'over' ? 'var(--bad)' : r.status === 'ahead_of_pace' ? 'var(--warn)' : 'var(--good)'
+  const fill = r.status === 'over' ? 'var(--neg)' : r.status === 'ahead_of_pace' ? 'var(--warn)' : 'var(--pos)'
   return (
-    <div className="row" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+    <div className="row wrap budget-row">
       {b > 0 && (
-        <Ring value={r.spent / b} pace={pace < 1 ? pace : null} size={58} stroke={6} color={fill}
+        <Ring value={r.spent / b} pace={pace < 1 ? pace : null} size={56} stroke={5} color={fill}
               label={`${Math.round((r.spent / b) * 100)}% of ${r.category} budget used`}>
           <span className="ring-pct">{Math.round((r.spent / b) * 100)}%</span>
         </Ring>
       )}
-      <div className="row-main" style={{ minWidth: 180 }}>
-        <button className="row-title link-btn" style={{ padding: 0, fontSize: 15, color: 'var(--text)', textAlign: 'left' }} onClick={onOpen} title="See these transactions">{r.category} ›</button>
-        <div className="small muted">
-          {b ? <>{money(r.spent, { cents: false })} of {money(b, { cents: false })} · {r.left! >= 0 ? `${money(r.left, { cents: false })} left` : `${money(-r.left!, { cents: false })} over`}</>
-            : <>{money(r.spent, { cents: false })} spent · no budget{r.suggested ? ` (suggested ${money(r.suggested, { cents: false })})` : ''}</>}
-          {st && <span style={{ color: st.color, marginLeft: 8, fontWeight: 600 }}>{st.icon} {st.label}</span>}
+      <div className="row-main">
+        <button className="budget-name" onClick={onOpen} title="See these transactions">{r.category}<ChevronRight size={14} aria-hidden /></button>
+        <div className="small muted row-meta">
+          {b ? <span>{money(r.spent, { cents: false })} of {money(b, { cents: false })} · {r.left! >= 0 ? `${money(r.left, { cents: false })} left` : `${money(-r.left!, { cents: false })} over`}</span>
+            : <span>{money(r.spent, { cents: false })} spent · no budget{r.suggested ? ` (suggested ${money(r.suggested, { cents: false })})` : ''}</span>}
+          {st && <span className={`status ${st.tone}`}><st.Icon size={14} aria-hidden />{st.label}</span>}
         </div>
-        {r.avg6 != null && <div className="small muted" style={{ marginTop: 4 }}>6-month average {money(r.avg6, { cents: false })}</div>}
+        {r.avg6 != null && <div className="small muted">6-month average {money(r.avg6, { cents: false })}</div>}
       </div>
-      <label className="field" style={{ width: 120 }}>Monthly limit
+      <label className="field budget-limit">Monthly limit
         <input className="input" inputMode="decimal" value={val} placeholder={r.suggested ? String(r.suggested) : '—'}
                onChange={(e) => setVal(e.target.value)} onBlur={() => val !== (r.budget != null ? String(r.budget) : '') && onEdit(val)}
                onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
@@ -84,10 +85,10 @@ export function Budget() {
           <h1>Budget</h1>
           <div className="muted small">Monthly limits per category. Each month starts fresh.</div>
         </div>
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          <button className="btn small" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Previous month">‹</button>
-          <b style={{ minWidth: 70, textAlign: 'center' }}>{periodLabel(month)}</b>
-          <button className="btn small" onClick={() => setMonth(shiftMonth(month, 1))} disabled={isCurrent} aria-label="Next month">›</button>
+        <div className="month-nav">
+          <button className="btn small" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Previous month"><ChevronLeft size={16} aria-hidden /></button>
+          <b>{periodLabel(month)}</b>
+          <button className="btn small" onClick={() => setMonth(shiftMonth(month, 1))} disabled={isCurrent} aria-label="Next month"><ChevronRight size={16} aria-hidden /></button>
         </div>
       </div>
 
@@ -103,7 +104,7 @@ export function Budget() {
           <div className="sub">{isCurrent ? `${data.days - data.elapsed} days left in the month` : 'month closed'}</div></div>
           {data.total_budget > 0 && (
             <Ring value={data.budgeted_spent / data.total_budget} pace={isCurrent ? data.pace : null} size={70}
-                  color={data.budgeted_spent > data.total_budget ? 'var(--bad)' : data.budgeted_spent / data.total_budget > (isCurrent ? data.pace : 1) ? 'var(--warn)' : 'var(--good)'}
+                  color={data.budgeted_spent > data.total_budget ? 'var(--neg)' : data.budgeted_spent / data.total_budget > (isCurrent ? data.pace : 1) ? 'var(--warn)' : 'var(--pos)'}
                   label={`${Math.round((data.budgeted_spent / data.total_budget) * 100)}% of all budgets used`}>
               <span className="ring-pct">{Math.round((data.budgeted_spent / data.total_budget) * 100)}%</span>
             </Ring>
@@ -113,7 +114,7 @@ export function Budget() {
           <div className="sub">take-home minus all budgets, per month</div></div>}
       </div>
 
-      {over.length > 0 && <div className="alert"><span>⚠ Over budget: {over.map((r) => `${r.category} (${money(-r.left!, { cents: false })} over)`).join(', ')}</span></div>}
+      {over.length > 0 && <div className="alert"><span><TriangleAlert size={16} aria-hidden /><span>Over budget: {over.map((r) => `${r.category} (${money(-r.left!, { cents: false })} over)`).join(', ')}</span></span></div>}
 
       {budgeted.length === 0 ? (
         <div className="card">

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Icon } from '../components/Icons'
+import { CircleAlert, CircleCheck, Info, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { money, niceDate } from '../format'
 import { useFetch } from '../hooks'
 
@@ -11,7 +11,7 @@ interface Check {
 }
 interface HealthData { checks: Check[]; score: { ok: number; total: number } }
 
-const ICON: Record<Check['level'], string> = { ok: 'check', info: 'review', warn: 'review', bad: 'lock' }
+const ICON: Record<Check['level'], LucideIcon> = { ok: CircleCheck, info: Info, warn: TriangleAlert, bad: CircleAlert }
 const ORDER: Record<Check['level'], number> = { bad: 0, warn: 1, info: 2, ok: 3 }
 
 export function Health() {
@@ -26,14 +26,16 @@ export function Health() {
         <div><h1>Data health</h1><div className="muted small">Is every number in this app built on clean data? These checks run each time you open this page.</div></div>
       </div>
       <div className={`health-banner ${problems ? 'warn' : 'ok'}`}>
-        <b>{problems ? `${problems} thing${problems > 1 ? 's' : ''} could make your numbers wrong` : 'Your data looks clean'}</b>
+        <b>{problems ? <TriangleAlert size={16} aria-hidden /> : <CircleCheck size={16} aria-hidden />}{problems ? `${problems} thing${problems > 1 ? 's' : ''} could make your numbers wrong` : 'Your data looks clean'}</b>
         <span>{data.score.ok} of {data.score.total} checks passed</span>
       </div>
       <div className="card">
-        {checks.map((c) => (
+        {checks.map((c) => {
+          const Ico = ICON[c.level]
+          return (
           <div key={c.id} className={`alert-row lv-${c.level}`}>
-            <span className="alert-ico"><Icon name={ICON[c.level]} size={18} /></span>
-            <div className="alert-main" style={{ cursor: 'default' }}>
+            <span className="alert-ico"><Ico size={16} aria-hidden /></span>
+            <div className="alert-main static">
               <b>{c.title}</b><span className="muted small">{c.detail}</span>
               {c.items && c.items.length > 0 && (
                 <>
@@ -56,7 +58,8 @@ export function Health() {
             </div>
             {c.link && <Link className="btn small" to={`${c.link.to}${c.link.params?.q ? `?q=${encodeURIComponent(c.link.params.q)}` : ''}`}>Open</Link>}
           </div>
-        ))}
+          )
+        })}
       </div>
     </>
   )

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { GradDefs } from '../components/Charts'
+import { AXIS, GRID } from '../components/chartStyle'
 import { HomeValueCard } from '../components/HomeValue'
 import { del, post, put, qs, type Mortgage as M, type MortgageRow } from '../api'
 import { money, moneyShort, motionOK, niceDate, pct } from '../format'
@@ -73,15 +74,15 @@ export function Mortgage() {
         </div>
       </div>
 
-      <div className="tiles">
-        <div className="tile hero" style={{ gridColumn: '1 / -1' }}>
+      <div className="tile hero hero-block">
           <div className="label">Principal left (estimated)</div>
           <div className="value">{money(data.balance)}</div>
           <div className="sub">{pct(data.paid_off_pct)} paid off · <b className="pos">{money(data.ahead_by, { cents: false })} ahead</b> of the lender's schedule ({money(data.original_balance_now, { cents: false })})</div>
-          <div style={{ height: 8, background: 'var(--surface-2)', borderRadius: 4, marginTop: 10, overflow: 'hidden' }}>
-            <div style={{ width: `${Math.max(1, data.paid_off_pct * 100)}%`, height: '100%', background: 'var(--s-invest)', borderRadius: 4 }} />
+          <div className="progress" role="img" aria-label={`${pct(data.paid_off_pct)} paid off`}>
+            <span style={{ width: `${Math.max(1, data.paid_off_pct * 100)}%` }} />
           </div>
-        </div>
+      </div>
+      <div className="tiles">
         <div className="tile"><div className="label">Paid off by</div><div className="value">{monthYear(data.payoff_projected)}</div>
           <div className="sub">lender's schedule: {monthYear(data.payoff_original)} · {yearsMonths(data.months_saved)} sooner</div></div>
         <div className="tile"><div className="label">Interest saved</div><div className="value pos">{money(data.interest_saved, { cents: false })}</div>
@@ -101,13 +102,14 @@ export function Mortgage() {
       <div className="card">
         <div className="group-head">
           <h2>What if I pay extra every month?</h2>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span className="muted small">extra per month $</span>
-            <input className="input" style={{ width: 110 }} inputMode="decimal" value={extraInput} onChange={(e) => setExtraInput(e.target.value)} aria-label="Extra per month" />
-          </div>
+          <label className="with-ico">
+            <span className="muted small">Extra per month, $</span>
+            <input className="input w-amount" inputMode="decimal" value={extraInput} onChange={(e) => setExtraInput(e.target.value)} aria-label="Extra per month" />
+          </label>
         </div>
-        <input type="range" min={0} max={3000} step={50} value={Math.min(3000, parseFloat(extraInput) || 0)} onChange={(e) => setExtraInput(e.target.value)} style={{ width: '100%' }} aria-label="Extra per month slider" />
-        <p className="small" style={{ margin: '6px 0 0' }}>
+        <input type="range" min={0} max={3000} step={50} value={Math.min(3000, parseFloat(extraInput) || 0)} onChange={(e) => setExtraInput(e.target.value)}
+               style={{ '--fill': `${(Math.min(3000, parseFloat(extraInput) || 0) / 3000) * 100}%` } as React.CSSProperties} aria-label="Extra per month slider" />
+        <p className="small" style={{ marginTop: 'var(--s-3)' }}>
           {extra > 0
             ? <>Paying <b>{money(extra, { cents: false })}</b> extra each month from now on: paid off <b>{monthYear(data.payoff_projected)}</b>, {yearsMonths(data.months_saved)} early, <b>{money(data.interest_saved, { cents: false })}</b> less interest than the lender's schedule. PMI can come off {monthYear(data.pmi.request_date_projected)}.</>
             : <>Drag to see how extra payments change the payoff date. Numbers above update too.</>}
@@ -118,31 +120,31 @@ export function Mortgage() {
         <div className="card">
           <h2>Balance over time</h2>
           <ResponsiveContainer width="100%" height={260}>
-            <ComposedChart data={balanceSeries} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <ComposedChart data={balanceSeries} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
               <GradDefs />
-              <CartesianGrid vertical={false} stroke="var(--grid)" />
-              <XAxis dataKey="year" tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} minTickGap={20} />
-              <YAxis tickFormatter={moneyShort} tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} width={52} />
-              <Tooltip content={<TT />} />
-              <Legend wrapperStyle={{ fontSize: 12.5, color: 'var(--text-2)' }} iconType="plainline" />
-              <Area isAnimationActive={motionOK} animationDuration={700} name="Your loan" dataKey="yours" stroke="var(--s-invest)" strokeWidth={2.5} fill="url(#a-invest)" dot={false} type="monotone" />
-              <Line isAnimationActive={motionOK} animationDuration={700} name="Lender's schedule" dataKey="lender" stroke="var(--muted)" strokeWidth={2} strokeDasharray="5 4" dot={false} />
+              <CartesianGrid {...GRID} />
+              <XAxis dataKey="year" {...AXIS} minTickGap={20} tickMargin={8} />
+              <YAxis tickFormatter={moneyShort} {...AXIS} width={56} />
+              <Tooltip content={<TT />} cursor={{ stroke: 'var(--line-strong)' }} />
+              <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} iconType="plainline" />
+              <Area isAnimationActive={motionOK} animationDuration={500} name="Your loan" dataKey="yours" stroke="var(--s-invest)" strokeWidth={1.75} fill="url(#a-invest)" dot={false} type="monotone" />
+              <Line isAnimationActive={motionOK} animationDuration={500} name="Lender's schedule" dataKey="lender" stroke="var(--muted)" strokeWidth={1.5} strokeDasharray="5 4" dot={false} />
             </ComposedChart>
           </ResponsiveContainer>
         </div>
         <div className="card">
           <h2>Where each year's payments go</h2>
           <ResponsiveContainer width="100%" height={260}>
-            <BarChart data={data.years} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <BarChart data={data.years} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
               <GradDefs />
-              <CartesianGrid vertical={false} stroke="var(--grid)" />
-              <XAxis dataKey="year" tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} minTickGap={20} />
-              <YAxis tickFormatter={moneyShort} tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} width={52} />
-              <Tooltip content={<TT />} cursor={{ fill: 'var(--surface-2)' }} />
-              <Legend wrapperStyle={{ fontSize: 12.5, color: 'var(--text-2)' }} />
-              <Bar isAnimationActive={motionOK} animationDuration={700} name="Principal" dataKey="principal" stackId="a" fill="var(--s-invest)" stroke="var(--surface)" strokeWidth={1.5} />
-              <Bar isAnimationActive={motionOK} animationDuration={700} name="Interest" dataKey="interest" stackId="a" fill="var(--s-spend)" stroke="var(--surface)" strokeWidth={1.5} />
-              <Bar isAnimationActive={motionOK} animationDuration={700} name="Extra principal" dataKey="extra" stackId="a" fill="var(--s-income)" stroke="var(--surface)" strokeWidth={1.5} radius={[6, 6, 0, 0]} />
+              <CartesianGrid {...GRID} />
+              <XAxis dataKey="year" {...AXIS} minTickGap={20} tickMargin={8} />
+              <YAxis tickFormatter={moneyShort} {...AXIS} width={56} />
+              <Tooltip content={<TT />} cursor={{ fill: 'var(--surface-2)', opacity: 0.6 }} />
+              <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} iconType="square" iconSize={8} />
+              <Bar isAnimationActive={motionOK} animationDuration={500} name="Principal" dataKey="principal" stackId="a" fill="var(--s-invest)" stroke="var(--surface)" strokeWidth={1} />
+              <Bar isAnimationActive={motionOK} animationDuration={500} name="Interest" dataKey="interest" stackId="a" fill="var(--s-spend)" stroke="var(--surface)" strokeWidth={1} />
+              <Bar isAnimationActive={motionOK} animationDuration={500} name="Extra principal" dataKey="extra" stackId="a" fill="var(--s-income)" stroke="var(--surface)" strokeWidth={1} radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -151,17 +153,17 @@ export function Mortgage() {
       <div className="card section">
         <div className="group-head">
           <h2>Amortization schedule</h2>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="page-actions">
             <div className="seg">
               <button className={which === 'actual' ? 'on' : ''} onClick={() => setWhich('actual')}>Your loan</button>
               <button className={which === 'original' ? 'on' : ''} onClick={() => setWhich('original')}>Lender's schedule</button>
             </div>
-            <select className="input" style={{ width: 100 }} value={shownYear} onChange={(e) => setYear(e.target.value)} aria-label="Year">
+            <select className="input" style={{ width: 104 }} value={shownYear} onChange={(e) => setYear(e.target.value)} aria-label="Year">
               {years.map((y) => <option key={y} value={y}>{y}</option>)}
             </select>
           </div>
         </div>
-        <p className="muted small" style={{ marginTop: 0 }}>
+        <p className="muted small">
           {which === 'actual'
             ? 'Past months use your real payments; future months assume the regular payment' + (extra ? ` plus ${money(extra, { cents: false })} extra` : '') + '. Interest is at the note rate — during the buydown your payment is lower and the buydown fund covers the difference.'
             : 'The schedule from your closing documents — no extra payments.'}
@@ -171,7 +173,7 @@ export function Mortgage() {
             <thead><tr><th>#</th><th>Date</th>{which === 'original' && <th className="r">You pay (P&I)</th>}<th className="r">Principal</th>{which === 'actual' && <th className="r">Extra</th>}<th className="r">Interest</th><th className="r">Balance</th></tr></thead>
             <tbody>
               {tableRows.map((r) => (
-                <tr key={r.n} style={r.projected ? { color: 'var(--text-2)' } : undefined}>
+                <tr key={r.n} className={r.projected ? 'projected' : undefined}>
                   <td>{r.n}</td><td>{monthYear(r.date)}{which === 'actual' && r.projected ? <span className="muted small"> · projected</span> : null}</td>
                   {which === 'original' && <td className="r">{money(r.your_pi)}{r.subsidy ? <div className="muted small">+{money(r.subsidy)} buydown</div> : null}</td>}
                   <td className="r">{money(r.principal)}</td>
@@ -187,7 +189,7 @@ export function Mortgage() {
       <div className="grid two section">
         <div className="card">
           <h2>Payments you've made</h2>
-          <p className="muted small" style={{ marginTop: -4 }}>Each payment first covers the regular payment that's due; the rest counts as extra principal. {money(data.total_paid, { cents: false })} paid in total.</p>
+          <p className="muted small">Each payment first covers the regular payment that's due; the rest counts as extra principal. {money(data.total_paid, { cents: false })} paid in total.</p>
           {data.payments.map((p) => (
             <div className="row" key={`${p.date}-${p.amount}-${p.txn_id}`}>
               <div className="row-main"><div className="row-title">{niceDate(p.date)}</div><div className="muted small">{p.institution}{p.extra ? ` · ${money(p.scheduled)} regular + ${money(p.extra)} extra` : ' · regular payment'}</div></div>
@@ -197,7 +199,7 @@ export function Mortgage() {
         </div>
         <div className="card">
           <h2>Match your real balance</h2>
-          <p className="muted small" style={{ marginTop: -4 }}>The balance here is an estimate. Enter the principal balance from your servicer's statement and the model starts from the real number on that date.</p>
+          <p className="muted small">The balance here is an estimate. Enter the principal balance from your servicer's statement and the model starts from the real number on that date.</p>
           <div className="form-grid">
             <label className="field">Statement date<input className="input" type="date" value={cp.date} onChange={(e) => setCp({ ...cp, date: e.target.value })} /></label>
             <label className="field">Principal balance<input className="input" inputMode="decimal" value={cp.balance} onChange={(e) => setCp({ ...cp, balance: e.target.value })} /></label>
@@ -210,14 +212,14 @@ export function Mortgage() {
               <button className="link-btn" onClick={async () => { await del(`/api/mortgage/checkpoints/${k.date}`); reload() }}>Remove</button>
             </div>
           ))}
-          <h2 style={{ marginTop: 18 }}>Monthly costs</h2>
+          <h2 style={{ marginTop: 'var(--s-8)' }}>Monthly costs</h2>
           <div className="form-grid">
             <label className="field">Escrow / month<input className="input" inputMode="decimal" value={edit.escrow_monthly} onChange={(e) => setEdit({ ...edit, escrow_monthly: e.target.value })} /></label>
             <label className="field">PMI / month<input className="input" inputMode="decimal" value={edit.pmi_monthly} onChange={(e) => setEdit({ ...edit, pmi_monthly: e.target.value })} /></label>
             <label className="field">Your own home value (blank = area index)<input className="input" inputMode="decimal" value={edit.current_value} onChange={(e) => setEdit({ ...edit, current_value: e.target.value })} placeholder={`index: ${Math.round(data.home_value)}`} /></label>
             <button className="btn" onClick={saveEdit}>Save</button>
           </div>
-          <p className="muted small">Escrow changes after the yearly escrow review — update it when your servicer sends the new amount.</p>
+          <p className="muted small" style={{ marginTop: 'var(--s-4)' }}>Escrow changes after the yearly escrow review — update it when your servicer sends the new amount.</p>
         </div>
       </div>
     </>

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { CircleAlert, CircleCheck } from 'lucide-react'
 import { api, type Summary } from './api'
 import { iso } from './format'
 
@@ -35,7 +36,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={show}>
       {children}
-      {t && <div className={`toast${t.err ? ' error' : ''}`} role="status">{t.msg}</div>}
+      {t && <div className={`toast${t.err ? ' error' : ''}`} role="status">{t.err ? <CircleAlert size={16} aria-hidden /> : <CircleCheck size={16} aria-hidden />}<span>{t.msg}</span></div>}
     </ToastCtx.Provider>
   )
 }

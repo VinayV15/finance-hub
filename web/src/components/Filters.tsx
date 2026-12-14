@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { PRESETS, useRange, useSummary } from '../hooks'
 
 /** One row of filters above every dashboard: time range + which accounts. */
@@ -13,10 +14,10 @@ export function Filters({ showAccounts = true }: { showAccounts?: boolean }) {
       </div>
       {r.preset === 'custom' && (
         <>
-          <input className="input" style={{ width: 150 }} type="date" value={r.start || ''} aria-label="Start date"
+          <input className="input date" type="date" value={r.start || ''} aria-label="Start date"
                  onChange={(e) => r.setCustom(e.target.value || undefined, r.end)} />
-          <span className="muted">to</span>
-          <input className="input" style={{ width: 150 }} type="date" value={r.end || ''} aria-label="End date"
+          <span className="muted small">to</span>
+          <input className="input date" type="date" value={r.end || ''} aria-label="End date"
                  onChange={(e) => r.setCustom(r.start, e.target.value || undefined)} />
         </>
       )}
@@ -41,13 +42,13 @@ function AccountPicker() {
   const toggle = (id: string) =>
     r.setAccounts(r.accounts.includes(id) ? r.accounts.filter((x) => x !== id) : [...r.accounts, id])
   return (
-    <div ref={ref} style={{ position: 'relative' }}>
-      <button className="btn small" onClick={() => setOpen(!open)} aria-expanded={open}>{label} ▾</button>
+    <div ref={ref} className="anchor">
+      <button className="btn small" onClick={() => setOpen(!open)} aria-expanded={open}>{label}<ChevronDown size={14} aria-hidden /></button>
       {open && (
         <div className="popover">
           <button className="link-btn" onClick={() => r.setAccounts([])}>All accounts</button>
           {accts.map((a) => (
-            <label key={a.account_id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 2px', fontSize: 14 }}>
+            <label key={a.account_id} className="check-row">
               <input type="checkbox" checked={r.accounts.includes(a.account_id)} onChange={() => toggle(a.account_id)} />
               <span>{a.institution} · {a.name}{a.mask ? ` ••${a.mask}` : ''}</span>
             </label>

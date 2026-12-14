@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { TriangleAlert } from 'lucide-react'
 import { qs, type Account, type AccountFlow, type Mortgage, type CategoryRow, type Coverage, type Investments, type Totals } from '../api'
 import { CashflowChart, HBarList } from '../components/Charts'
 import { Filters } from '../components/Filters'
@@ -84,7 +85,7 @@ export function Dashboard() {
       onClick: () => toTxns({ flows: 'refund' }) })
     const spend = cats.filter((c) => c.amount > 0)
     const top = spend.slice(0, 5), rest = spend.slice(5)
-    const SPEND_SLOTS = ['--c4', '--c6', '--c2', '--c5', '--c7'] // pinks, rose, gold, periwinkle, teal: clear of income (sky) and investing (violet)
+    const SPEND_SLOTS = ['--c4', '--c6', '--c2', '--c5', '--c7'] // clay, mauve, ochre, slate, sage: clear of income (green) and investing (ink blue)
     const outs: FlowNode[] = top.map((c, i) => ({ label: c.category, amount: c.amount, color: `var(${SPEND_SLOTS[i]})`,
       onClick: () => toTxns({ category: c.category, flows: 'spend,refund' }) }))
     if (rest.length) outs.push({ label: `Other spending (${rest.length})`, amount: rest.reduce((s, c) => s + c.amount, 0), color: 'var(--c-other)',
@@ -103,8 +104,8 @@ export function Dashboard() {
 
       {gaps.length > 0 && (
         <div className="alert">
-          <span>⚠ History is incomplete for this range: {gaps.map((g) => `${g.institution} starts ${niceDate(g.first)}`).join('; ')}.
-            {gaps.some((g) => g.institution === 'Wealthfront') ? ' Import past Wealthfront statements to fill it in.' : ''}</span>
+          <span><TriangleAlert size={16} aria-hidden /><span>History is incomplete for this range: {gaps.map((g) => `${g.institution} starts ${niceDate(g.first)}`).join('; ')}.
+            {gaps.some((g) => g.institution === 'Wealthfront') ? ' Import past Wealthfront statements to fill it in.' : ''}</span></span>
         </div>
       )}
 
@@ -194,7 +195,7 @@ export function Dashboard() {
         </div>
         <div className="card">
           <h2>Where the money lives</h2>
-          <p className="muted small" style={{ marginTop: -4 }}>"Change in range" is how much each balance actually grew or shrank (everything in minus everything out). Paychecks that land in one account and then move to another show as earned there, then moved out; moves between your accounts never count as spending.</p>
+          <p className="muted small">"Change in range" is how much each balance actually grew or shrank (everything in minus everything out). Paychecks that land in one account and then move to another show as earned there, then moved out; moves between your accounts never count as spending.</p>
           <div className="table-wrap">
             <table className="data">
               <thead><tr><th>Account</th><th className="r">Balance now</th><th className="r">Change in range</th><th className="r">Earned</th><th className="r">Spent</th><th className="r">Net moved</th></tr></thead>

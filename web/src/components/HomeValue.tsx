@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { money, moneyShort, motionOK, niceDate } from '../format'
+import { AXIS, GRID } from './chartStyle'
 import { useFetch } from '../hooks'
 
 export interface HomeEstimate {
@@ -53,13 +54,13 @@ export function HomeValueCard() {
       {st && (
         <>
           <ResponsiveContainer width="100%" height={230}>
-            <ComposedChart data={chart} margin={{ top: 10, right: 8, bottom: 0, left: 0 }}>
+            <ComposedChart data={chart} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
               <defs>
-                <linearGradient id="hv-past" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" style={{ stopColor: 'var(--s-income)', stopOpacity: 0.45 }} /><stop offset="100%" style={{ stopColor: 'var(--s-income)', stopOpacity: 0 }} /></linearGradient>
+                <linearGradient id="hv-past" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" style={{ stopColor: 'var(--s-income)', stopOpacity: 0.2 }} /><stop offset="100%" style={{ stopColor: 'var(--s-income)', stopOpacity: 0 }} /></linearGradient>
               </defs>
-              <CartesianGrid vertical={false} stroke="var(--grid)" />
-              <XAxis dataKey="quarter" tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} minTickGap={24} />
-              <YAxis tickFormatter={moneyShort} tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} width={56} domain={['auto', 'auto']} />
+              <CartesianGrid {...GRID} />
+              <XAxis dataKey="quarter" {...AXIS} minTickGap={24} tickMargin={8} />
+              <YAxis tickFormatter={moneyShort} {...AXIS} width={56} domain={['auto', 'auto']} />
               <Tooltip cursor={{ stroke: 'var(--line-strong)' }} content={({ active, payload }) => {
                 if (!active || !payload?.length) return null
                 const p = payload[0].payload as { quarter: string; past?: number; mid?: number; low?: number; high?: number }
@@ -69,10 +70,10 @@ export function HomeValueCard() {
                     <div className="tt-row"><span>Range</span><b className="num">{moneyShort(p.low!)} – {moneyShort(p.high!)}</b></div></>}
                 </div>
               }} />
-              <Area dataKey="past" stroke="var(--s-income)" strokeWidth={2} fill="url(#hv-past)" type="monotone" isAnimationActive={motionOK} animationDuration={700} connectNulls={false} />
-              <Line dataKey="mid" stroke="var(--accent)" strokeWidth={2.5} dot={false} type="monotone" isAnimationActive={false} />
-              <Line dataKey="low" stroke="var(--text-2)" strokeDasharray="4 4" strokeWidth={1.5} dot={false} isAnimationActive={false} />
-              <Line dataKey="high" stroke="var(--text-2)" strokeDasharray="4 4" strokeWidth={1.5} dot={false} isAnimationActive={false} />
+              <Area dataKey="past" stroke="var(--s-income)" strokeWidth={1.75} fill="url(#hv-past)" type="monotone" isAnimationActive={motionOK} animationDuration={500} connectNulls={false} />
+              <Line dataKey="mid" stroke="var(--accent)" strokeWidth={2} dot={false} type="monotone" isAnimationActive={false} />
+              <Line dataKey="low" stroke="var(--muted)" strokeDasharray="4 4" strokeWidth={1.25} dot={false} isAnimationActive={false} />
+              <Line dataKey="high" stroke="var(--muted)" strokeDasharray="4 4" strokeWidth={1.25} dot={false} isAnimationActive={false} />
             </ComposedChart>
           </ResponsiveContainer>
           <div className="recap-mini">
@@ -80,7 +81,7 @@ export function HomeValueCard() {
             <div><b>{st.cagr_10y?.toFixed(1)}%</b><span>a year, last 10 years</span></div>
             <div><b>{st.expected_real.toFixed(1)}%</b><span>assumed ahead, after {(st.expected_nominal - st.expected_real).toFixed(1)}% inflation</span></div>
           </div>
-          <p className="muted small" style={{ marginBottom: 0 }}>
+          <p className="muted small" style={{ marginTop: 'var(--s-4)' }}>
             Past line: your purchase price moved with the FHFA house price index for your area. Ahead: the area's {st.cagr_30y ? '30' : '20'}-year pace,
             with dashed lines for a slow and a strong decade. In today's dollars. Index updated {data.fetched ? niceDate(data.fetched.slice(0, 10)) : '—'} ·{' '}
             <button className="link-btn" onClick={() => setRefresh((r) => r + 1)}>check for new data</button>

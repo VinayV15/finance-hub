@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CircleCheck } from 'lucide-react'
 import { put } from '../api'
 import { Num, Ring } from '../components/Viz'
 import { money, niceDate, pct } from '../format'
@@ -43,14 +44,14 @@ export function Taxes() {
         <div className="card">
           <div className="group-head"><h2>Roth IRA</h2><span className="muted small">limit {money(r.limit, { cents: false })}</span></div>
           <div className="goal-body">
-            <Ring value={r.contributed / r.limit} size={108} stroke={10} color={r.left <= 0 ? 'var(--good)' : 'var(--accent)'} label={`${pct(r.contributed / r.limit)} of Roth IRA limit`}>
+            <Ring value={r.contributed / r.limit} size={104} stroke={8} color={r.left <= 0 ? 'var(--pos)' : 'var(--accent)'} label={`${pct(r.contributed / r.limit)} of Roth IRA limit`}>
               <span className="ring-pct big">{pct(r.contributed / r.limit)}</span>
             </Ring>
             <div>
               <div className="goal-amt"><Num v={r.contributed} /></div>
               <div className="muted">deposited in {year}</div>
-              <div style={{ marginTop: 6, fontWeight: 650 }} className={r.left <= 0 ? 'pos' : ''}>
-                {r.left <= 0 ? '✓ Maxed out' : <>{money(r.left, { cents: false })} of room left{current && r.monthly_to_max ? <> · {money(r.monthly_to_max, { cents: false })}/mo to max it</> : null}</>}
+              <div style={{ marginTop: 'var(--s-2)', fontWeight: 500 }} className={r.left <= 0 ? 'pos with-ico' : ''}>
+                {r.left <= 0 ? <><CircleCheck size={16} aria-hidden />Maxed out</> : <>{money(r.left, { cents: false })} of room left{current && r.monthly_to_max ? <> · {money(r.monthly_to_max, { cents: false })}/mo to max it</> : null}</>}
               </div>
             </div>
           </div>
@@ -60,14 +61,14 @@ export function Taxes() {
         <div className="card">
           <div className="group-head"><h2>401(k)</h2><span className="muted small">your limit {money(k.limit, { cents: false })}</span></div>
           <div className="goal-body">
-            <Ring value={k.yours / k.limit} pace={current ? Math.min(k.projected_year_end / k.limit, 0.999) : null} size={108} stroke={10}
+            <Ring value={k.yours / k.limit} pace={current ? Math.min(k.projected_year_end / k.limit, 0.999) : null} size={104} stroke={8}
                   color="var(--s-invest)" label={`${pct(k.yours / k.limit)} of 401(k) limit`}>
               <span className="ring-pct big">{pct(k.yours / k.limit)}</span>
             </Ring>
             <div>
               <div className="goal-amt"><Num v={k.yours} /></div>
               <div className="muted">yours so far{k.estimated ? ' (estimated from paychecks)' : ''}</div>
-              <div style={{ marginTop: 6 }} className="small">+ {money(k.match, { cents: false })} employer match (doesn't count toward your limit)</div>
+              <div style={{ marginTop: 'var(--s-2)' }} className="small">+ {money(k.match, { cents: false })} employer match (doesn't count toward your limit)</div>
               {current && <div className="small muted">On pace for {money(k.projected_year_end, { cents: false })} by Dec 31 · the tick shows where</div>}
             </div>
           </div>
@@ -96,10 +97,10 @@ export function Taxes() {
             <div className="form-grid">
               <label className="field">401(k) (your part)<input className="input" inputMode="decimal" value={edit.k401} onChange={(e) => setEdit({ ...edit, k401: e.target.value })} /></label>
               <label className="field">IRA / Roth IRA<input className="input" inputMode="decimal" value={edit.ira} onChange={(e) => setEdit({ ...edit, ira: e.target.value })} /></label>
-              <div style={{ display: 'flex', gap: 8 }}><button className="btn primary" onClick={saveLimits}>Save limits</button><button className="btn" onClick={() => setEdit(null)}>Cancel</button></div>
+              <div className="page-actions"><button className="btn primary" onClick={saveLimits}>Save limits</button><button className="btn" onClick={() => setEdit(null)}>Cancel</button></div>
             </div>
           ) : (
-            <p className="muted small" style={{ margin: 0 }}>401(k): {money(data.limits.k401, { cents: false })} · IRA: {money(data.limits.ira, { cents: false })}. These are the IRS limits for people under 50. If yours differ, edit them.</p>
+            <p className="muted small">401(k): {money(data.limits.k401, { cents: false })} · IRA: {money(data.limits.ira, { cents: false })}. These are the IRS limits for people under 50. If yours differ, edit them.</p>
           )}
         </div>
       </div>

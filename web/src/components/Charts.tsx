@@ -4,13 +4,14 @@ import {
 } from 'recharts'
 import type { Totals } from '../api'
 import { money, moneyShort, motionOK, pct, periodLabel } from '../format'
+import { AXIS, GRID } from './chartStyle'
 
 type Period = Totals & { period: string }
 
-/** Vertical gradients for bar and area fills: full color at the top, fading toward the baseline.
+/** Fills for bars and areas: bars are nearly solid (a quiet fade toward the baseline), areas fade to nothing.
  *  Drop inside any recharts chart, then use fill="url(#g-income)" etc. */
 export function GradDefs() {
-  const g = (id: string, color: string, from = 1, to = 0.45) => (
+  const g = (id: string, color: string, from = 1, to = 0.82) => (
     <linearGradient key={id} id={id} x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" style={{ stopColor: color, stopOpacity: from }} />
       <stop offset="100%" style={{ stopColor: color, stopOpacity: to }} />
@@ -22,8 +23,8 @@ export function GradDefs() {
       {g('g-spend', 'var(--s-spend)')}
       {g('g-invest', 'var(--s-invest)')}
       {g('g-seq', 'var(--seq)')}
-      {g('a-income', 'var(--s-income)', 0.45, 0)}
-      {g('a-invest', 'var(--s-invest)', 0.5, 0)}
+      {g('a-income', 'var(--s-income)', 0.22, 0)}
+      {g('a-invest', 'var(--s-invest)', 0.22, 0)}
     </defs>
   )
 }
@@ -65,11 +66,11 @@ export function CashflowChart({ periods, height = 300, onPick }: {
   if (!periods.length) return <div className="empty">No transactions in this range.</div>
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+      <div className="chart-head">
         <div className="legend">
           {SERIES.map((s) => (
             <span key={s.key}>
-              <i className="swatch" style={s.kind === 'line' ? { background: s.color, height: 2, width: 14, borderRadius: 1 } : { background: s.color }} />
+              <i className={`swatch${s.kind === 'line' ? ' line' : ''}`} style={{ background: s.color }} />
               {s.label}
             </span>
           ))}
@@ -96,18 +97,18 @@ export function CashflowChart({ periods, height = 300, onPick }: {
         </div>
       ) : (
         <ResponsiveContainer width="100%" height={height}>
-          <ComposedChart data={periods} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barGap={2} barCategoryGap="22%">
+          <ComposedChart data={periods} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barGap={2} barCategoryGap="24%">
             <GradDefs />
-            <CartesianGrid vertical={false} stroke="var(--grid)" />
-            <XAxis dataKey="period" tickFormatter={periodLabel} tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} minTickGap={12} />
-            <YAxis tickFormatter={moneyShort} tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} width={52} />
-            <ReferenceLine y={0} stroke="var(--line)" />
-            <Tooltip content={<CashTooltip />} cursor={{ fill: 'var(--surface-2)' }} />
-            <Bar isAnimationActive={motionOK} animationDuration={700} dataKey="income" fill="url(#g-income)" radius={[8, 8, 3, 3]} maxBarSize={26}
+            <CartesianGrid {...GRID} />
+            <XAxis dataKey="period" tickFormatter={periodLabel} {...AXIS} minTickGap={12} tickMargin={8} />
+            <YAxis tickFormatter={moneyShort} {...AXIS} width={56} />
+            <ReferenceLine y={0} stroke="var(--line-strong)" />
+            <Tooltip content={<CashTooltip />} cursor={{ fill: 'var(--surface-2)', opacity: 0.6 }} />
+            <Bar isAnimationActive={motionOK} animationDuration={500} dataKey="income" fill="url(#g-income)" radius={[3, 3, 0, 0]} maxBarSize={24}
                  onClick={pick('income')} style={onPick ? { cursor: 'pointer' } : undefined} />
-            <Bar isAnimationActive={motionOK} animationDuration={700} dataKey="spend" fill="url(#g-spend)" radius={[8, 8, 3, 3]} maxBarSize={26}
+            <Bar isAnimationActive={motionOK} animationDuration={500} dataKey="spend" fill="url(#g-spend)" radius={[3, 3, 0, 0]} maxBarSize={24}
                  onClick={pick('spend,refund')} style={onPick ? { cursor: 'pointer' } : undefined} />
-            <Line isAnimationActive={motionOK} animationDuration={700} dataKey="saved" stroke="var(--s-saved)" strokeWidth={2} dot={{ r: 4, strokeWidth: 2, stroke: 'var(--surface)', fill: 'var(--s-saved)' }} activeDot={{ r: 6, strokeWidth: 2, stroke: 'var(--surface)' }} type="monotone" />
+            <Line isAnimationActive={motionOK} animationDuration={500} dataKey="saved" stroke="var(--s-saved)" strokeWidth={1.75} dot={{ r: 3, strokeWidth: 2, stroke: 'var(--surface)', fill: 'var(--s-saved)' }} activeDot={{ r: 5, strokeWidth: 2, stroke: 'var(--surface)' }} type="monotone" />
           </ComposedChart>
         </ResponsiveContainer>
       )}
@@ -132,10 +133,10 @@ export function HBarList({ rows, onPick, limit = 12 }: {
           <span className="name">{r.label}</span>
           <div className="track"><div className="fill" style={{ width: `${(Math.abs(r.amount) / max) * 100}%` }} /></div>
           <span className="num small">{money(r.amount, { cents: false })}<span className="muted"> · {pct(total ? r.amount / total : 0)}</span></span>
-          {r.note && <span className="small muted" style={{ gridColumn: '1 / -1', marginTop: -4 }}>{r.note}</span>}
+          {r.note && <span className="small muted hbar-note">{r.note}</span>}
         </div>
       ))}
-      {rows.length > limit && <button className="link-btn" onClick={() => setAll(!all)}>{all ? 'Show less' : `Show all ${rows.length}`}</button>}
+      {rows.length > limit && <button className="link-btn show-more" onClick={() => setAll(!all)}>{all ? 'Show less' : `Show all ${rows.length}`}</button>}
     </div>
   )
 }

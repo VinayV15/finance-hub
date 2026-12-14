@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { TriangleAlert } from 'lucide-react'
 import { GradDefs } from '../components/Charts'
+import { AXIS, GRID } from '../components/chartStyle'
 import { del, post, put, type IncomeCheck } from '../api'
 import { money, moneyShort, motionOK, niceDate, pct } from '../format'
 import { useFetch, useToast } from '../hooks'
@@ -35,14 +37,14 @@ function PlanCheckCard() {
   return (
     <div className="card section">
       <div className="group-head"><h2>401(k) check</h2><span className="muted small">{data.plans.map((p) => `${p.institution} ${p.kind === 'roth401k' ? 'Roth 401(k)' : '401(k)'}`).join(', ')} · data since {data.first_deposit ? niceDate(data.first_deposit) : '—'}</span></div>
-      <div className="tiles" style={{ marginBottom: 12 }}>
+      <div className="tiles" style={{ marginBottom: 'var(--s-5)' }}>
         <div className="tile"><div className="label">Deposited this year</div><div className="value">{money(y.total, { cents: false })}</div>
           <div className="sub">{y.split_known ? `${money(y.yours, { cents: false })} yours + ${money(y.match, { cents: false })} match` : 'the plan doesn\'t label which part is the match'}</div></div>
         <div className="tile"><div className="label">Your settings expect</div><div className="value">{money(y.expected, { cents: false })}</div><div className="sub">for the same paydays</div></div>
         <div className="tile"><div className="label">Difference</div><div className={`value ${Math.abs(y.total - y.expected) > Math.max(25, y.expected * 0.03) ? 'neg' : ''}`}>{money(y.total - y.expected, { cents: false, sign: true })}</div>
           <div className="sub">{Math.abs(y.total - y.expected) <= Math.max(25, y.expected * 0.03) ? 'on track' : 'check your 401(k) % and match above'}</div></div>
       </div>
-      {data.issues.map((i) => <div key={i} className="alert" style={{ marginBottom: 10 }}><span>{i}</span></div>)}
+      {data.issues.map((i) => <div key={i} className="alert" style={{ marginBottom: 'var(--s-3)' }}><span><TriangleAlert size={16} aria-hidden /><span>{i}</span></span></div>)}
       <div className="table-wrap">
         <table className="data">
           <thead><tr><th>Payday</th><th className="r">Expected</th><th className="r">Deposited</th><th className="r">Gap</th><th>Status</th></tr></thead>
@@ -114,7 +116,7 @@ export function Income() {
             <div className="sub">{money(ytd.retirement, { cents: false })} you + {money(ytd.employer_match, { cents: false })} employer match (est.)</div></div>}
         </div>
       )}
-      {data?.warning && <div className="alert"><span>⚠ {data.warning}</span></div>}
+      {data?.warning && <div className="alert"><span><TriangleAlert size={16} aria-hidden /><span>{data.warning}</span></span></div>}
 
       <div className="grid two">
         <div className="card">
@@ -128,17 +130,18 @@ export function Income() {
             <label className="field">Employer<input className="input" value={f.employer} onChange={set('employer')} /></label>
             <label className="field">In effect since<input className="input" type="date" value={f.effective} onChange={set('effective')} /></label>
           </div>
-          <label className="field" style={{ marginTop: 12 }}>How the match works<input className="input" value={f.match_notes} onChange={set('match_notes')} placeholder="you 5% → they 4%" /></label>
-          <label className="field" style={{ marginTop: 12 }}>Notes (bonuses, raises…)<input className="input" value={f.notes} onChange={set('notes')} /></label>
-          <button className="btn primary" style={{ marginTop: 12 }} onClick={save}>Save</button>
+          <label className="field" style={{ marginTop: 'var(--s-4)' }}>How the match works<input className="input" value={f.match_notes} onChange={set('match_notes')} placeholder="you 5%, they match 4%" /></label>
+          <label className="field">Notes (bonuses, raises…)<input className="input" value={f.notes} onChange={set('notes')} /></label>
+          <div className="form-actions"><button className="btn primary" onClick={save}>Save</button></div>
         </div>
 
         <div className="card">
           <h2>Where each paycheck goes</h2>
           {!b ? <div className="empty">Enter your salary and take-home to see the breakdown.</div> : (
             <>
+              <div className="table-wrap">
               <table className="data">
-                <thead><tr><th></th><th className="r">Per paycheck</th><th className="r">Per year</th></tr></thead>
+                <thead><tr><th><span className="sr-only">Line</span></th><th className="r">Per paycheck</th><th className="r">Per year</th></tr></thead>
                 <tbody>
                   {LINES.map((l) => (
                     <tr key={l.key}>
@@ -154,7 +157,8 @@ export function Income() {
                   </tr>
                 </tbody>
               </table>
-              <p className="small muted" style={{ marginBottom: 0 }}>Taxes & deductions are {pct(b.effective_tax_rate)} of gross. Retirement saving: {money(b.per_year.retirement + b.per_year.employer_match, { cents: false })}/yr total.</p>
+              </div>
+              <p className="small muted" style={{ marginTop: 'var(--s-4)' }}>Taxes & deductions are {pct(b.effective_tax_rate)} of gross. Retirement saving: {money(b.per_year.retirement + b.per_year.employer_match, { cents: false })}/yr total.</p>
             </>
           )}
         </div>
@@ -165,8 +169,9 @@ export function Income() {
       <div className="grid two section">
         <div className="card">
           <h2>Past pay</h2>
-          <p className="muted small" style={{ marginTop: -4 }}>Earlier salaries, so 401(k) and take-home for past years use what you actually earned then.</p>
+          <p className="muted small">Earlier salaries, so 401(k) and take-home for past years use what you actually earned then.</p>
           {history.length > 0 && (
+            <div className="table-wrap">
             <table className="data">
               <thead><tr><th>From</th><th className="r">Salary</th><th className="r">Take-home</th><th className="r">401(k)</th><th className="r">Match</th><th></th></tr></thead>
               <tbody>
@@ -179,8 +184,9 @@ export function Income() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
-          <div className="form-grid" style={{ marginTop: 10 }}>
+          <div className="form-grid">
             <label className="field">From<input className="input" type="date" value={past.effective} onChange={(e) => setPast({ ...past, effective: e.target.value })} /></label>
             <label className="field">Salary<input className="input" inputMode="decimal" value={past.gross_annual} onChange={(e) => setPast({ ...past, gross_annual: e.target.value })} /></label>
             <label className="field">Take-home / check<input className="input" inputMode="decimal" value={past.net_per_paycheck} onChange={(e) => setPast({ ...past, net_per_paycheck: e.target.value })} /></label>
@@ -191,7 +197,7 @@ export function Income() {
         </div>
         <div className="card">
           <h2>Bonuses</h2>
-          <p className="muted small" style={{ marginTop: -4 }}>Paydays well above your usual paycheck. The extra is estimated as that day's total minus a normal paycheck.</p>
+          <p className="muted small">Paydays well above your usual paycheck. The extra is estimated as that day's total minus a normal paycheck.</p>
           {bonuses.length === 0 ? <div className="empty">None found.</div> : bonuses.map((x) => (
             <div className="row" key={x.date}>
               <div className="row-main"><div className="row-title">{niceDate(x.date)}</div><div className="muted small">{x.employer} · deposit was {money(x.total)}</div></div>
@@ -203,7 +209,7 @@ export function Income() {
 
       <div className="card section">
         <h2>Paychecks the app found</h2>
-        <p className="muted small" style={{ marginTop: -4 }}>A paycheck split between two accounts on the same day counts as one. Off-schedule deposits (reimbursements, bonuses) aren't counted here.</p>
+        <p className="muted small">A paycheck split between two accounts on the same day counts as one. Off-schedule deposits (reimbursements, bonuses) aren't counted here.</p>
         {!data ? <div className="empty">Loading…</div> : data.detected.length === 0 ? <div className="empty">No paychecks detected yet.</div> : (
           <div className="table-wrap">
             <table className="data">
@@ -212,7 +218,7 @@ export function Income() {
                 {data.detected.map((e) => (
                   <tr key={e.employer}>
                     <td><b>{e.employer}</b><div className="muted small">{niceDate(e.first)} – {niceDate(e.last)} · {e.deposits} deposits</div></td>
-                    <td>{e.active ? <span className="badge income">● Current</span> : <span className="badge">Past</span>}</td>
+                    <td>{e.active ? <span className="badge income"><i className="chip-dot" aria-hidden />Current</span> : <span className="badge">Past</span>}</td>
                     <td>{e.frequency || '—'}</td>
                     <td className="r">{money(e.typical_paycheck)}</td>
                     <td className="r">{money(e.last_12_months, { cents: false })}</td>
@@ -229,14 +235,15 @@ export function Income() {
         <div className="card section" key={e.employer}>
           <h2>{e.employer} paychecks</h2>
           <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={e.history.slice(-26)} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <BarChart data={e.history.slice(-26)} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
               <GradDefs />
-              <CartesianGrid vertical={false} stroke="var(--grid)" />
-              <XAxis dataKey="date" tickFormatter={niceDate} tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} minTickGap={16} />
-              <YAxis tickFormatter={moneyShort} tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} width={52} />
-              <Tooltip cursor={{ fill: 'var(--surface-2)' }} content={({ active, payload }) => active && payload?.length ? (
-                <div className="tt"><div className="tt-head">{niceDate(String(payload[0].payload.date))}</div><b className="num">{money(Number(payload[0].value))}</b></div>) : null} />
-              <Bar isAnimationActive={motionOK} animationDuration={700} dataKey="amount" fill="url(#g-income)" radius={[7, 7, 2, 2]} maxBarSize={24} />
+              <CartesianGrid {...GRID} />
+              <XAxis dataKey="date" tickFormatter={niceDate} {...AXIS} minTickGap={16} tickMargin={8} />
+              <YAxis tickFormatter={moneyShort} {...AXIS} width={56} />
+              <Tooltip cursor={{ fill: 'var(--surface-2)', opacity: 0.6 }} content={({ active, payload }) => active && payload?.length ? (
+                <div className="tt"><div className="tt-head">{niceDate(String(payload[0].payload.date))}</div>
+                  <div className="tt-row"><span>Deposited</span><b className="num">{money(Number(payload[0].value))}</b></div></div>) : null} />
+              <Bar isAnimationActive={motionOK} animationDuration={500} dataKey="amount" fill="url(#g-income)" radius={[3, 3, 0, 0]} maxBarSize={22} />
             </BarChart>
           </ResponsiveContainer>
         </div>

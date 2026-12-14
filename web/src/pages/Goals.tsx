@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { CircleCheck, Plus, TriangleAlert, X } from 'lucide-react'
 import { del, post, put, type Goal, type GoalType, type Windfalls, type Windfall } from '../api'
 import { money, niceDate, pct } from '../format'
 import { useFetch, useSummary, useToast } from '../hooks'
@@ -18,7 +19,7 @@ function GoalCard({ g, onChanged }: { g: Goal; onChanged: () => void }) {
   const [confirm, setConfirm] = useState(false)
   const p = g.progress
   const status = p.on_track == null ? null : p.on_track
-    ? { icon: '✓', label: 'On track', color: 'var(--good)' } : { icon: '⚠', label: 'Behind', color: 'var(--warn)' }
+    ? { Icon: CircleCheck, label: 'On track', tone: 'good' } : { Icon: TriangleAlert, label: 'Behind', tone: 'warn' }
   const contribute = async () => {
     try { await post(`/api/goals/${g.id}/contribute`, { amount: add }); setAdd(''); onChanged(); toast('Added.') }
     catch (e) { toast((e as Error).message, true) }
@@ -30,14 +31,14 @@ function GoalCard({ g, onChanged }: { g: Goal; onChanged: () => void }) {
   return (
     <div className="card">
       <div className="group-head">
-        <h2 style={{ margin: 0 }}>{g.name}</h2>
-        {status && <span style={{ color: status.color, fontWeight: 600, fontSize: 13 }}>{status.icon} {status.label}</span>}
+        <h2>{g.name}</h2>
+        {status && <span className={`status ${status.tone}`}><status.Icon size={14} aria-hidden />{status.label}</span>}
       </div>
-      <div className="small muted">{TYPES.find((t) => t.v === g.type)?.label}{g.target_date ? ` · by ${niceDate(g.target_date)}` : ''}</div>
+      <div className="small muted" style={{ marginTop: 'calc(var(--s-3) * -1)' }}>{TYPES.find((t) => t.v === g.type)?.label}{g.target_date ? ` · by ${niceDate(g.target_date)}` : ''}</div>
       <div className="goal-body">
         {p.target != null && (
-          <Ring value={p.pct || 0} size={92} stroke={9}
-                color={p.on_track === false ? 'var(--warn)' : (p.pct || 0) >= 1 ? 'var(--good)' : 'var(--accent)'}
+          <Ring value={p.pct || 0} size={88} stroke={7}
+                color={p.on_track === false ? 'var(--warn)' : (p.pct || 0) >= 1 ? 'var(--pos)' : 'var(--accent)'}
                 label={`${pct(p.pct)} of ${g.name}`}>
             <span className="ring-pct big">{pct(p.pct)}</span>
           </Ring>
@@ -47,18 +48,18 @@ function GoalCard({ g, onChanged }: { g: Goal; onChanged: () => void }) {
           {p.target != null && <div className="muted">of {money(p.target, { cents: false })}</div>}
         </div>
       </div>
-      <p className="small" style={{ margin: '8px 0 0', color: 'var(--text-2)' }}>
+      <p className="small" style={{ marginTop: 'var(--s-3)', color: 'var(--text-2)' }}>
         {p.detail}
         {p.monthly_needed != null && p.monthly_needed > 0 && g.type !== 'mortgage' && <> · <b>{money(p.monthly_needed, { cents: false })}/mo</b> {g.type === 'investing' ? 'still to go this month' : 'needed to finish on time'}</>}
       </p>
-      <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className="goal-actions">
         {g.type === 'custom' && (
           <>
-            <input className="input" style={{ width: 110 }} inputMode="decimal" placeholder="$ amount" value={add} onChange={(e) => setAdd(e.target.value)} aria-label="Amount to add" />
+            <input className="input w-amount" inputMode="decimal" placeholder="$ amount" value={add} onChange={(e) => setAdd(e.target.value)} aria-label="Amount to add" />
             <button className="btn small" disabled={!add} onClick={contribute}>Add money set aside</button>
           </>
         )}
-        <span style={{ flex: 1 }} />
+        <span className="spacer" />
         <button className="link-btn" onClick={remove}>{confirm ? 'Tap again to remove' : 'Remove'}</button>
       </div>
     </div>
@@ -88,10 +89,10 @@ function NewGoal({ onSaved }: { onSaved: () => void }) {
   return (
     <div className="card">
       <h2>Add a goal</h2>
-      <div className="seg" style={{ marginBottom: 10 }}>
+      <div className="seg" style={{ marginBottom: 'var(--s-3)' }}>
         {TYPES.map((t) => <button key={t.v} className={type === t.v ? 'on' : ''} onClick={() => setType(t.v)}>{t.label}</button>)}
       </div>
-      <p className="muted small" style={{ marginTop: 0 }}>{TYPES.find((t) => t.v === type)?.help}</p>
+      <p className="muted small">{TYPES.find((t) => t.v === type)?.help}</p>
       <div className="form-grid">
         <label className="field">Name<input className="input" value={f.name} placeholder={defaults[type] || 'e.g. Japan trip'} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
         {type === 'emergency' && <label className="field">Months of spending<input className="input" inputMode="numeric" value={f.months} onChange={(e) => setF({ ...f, months: e.target.value })} /></label>}
@@ -102,17 +103,17 @@ function NewGoal({ onSaved }: { onSaved: () => void }) {
         {type === 'custom' && <label className="field">Already saved<input className="input" inputMode="decimal" value={f.starting} onChange={(e) => setF({ ...f, starting: e.target.value })} placeholder="0" /></label>}
       </div>
       {type === 'emergency' && (
-        <div style={{ marginTop: 10 }}>
+        <div style={{ marginTop: 'var(--s-4)' }}>
           <div className="small muted">Count these accounts:</div>
           {cash.map((a) => (
-            <label key={a.account_id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14, padding: '3px 0' }}>
+            <label key={a.account_id} className="check-row">
               <input type="checkbox" checked={accts.includes(a.account_id)} onChange={() => setAccts(accts.includes(a.account_id) ? accts.filter((x) => x !== a.account_id) : [...accts, a.account_id])} />
               {a.institution} · {a.name} ({money(a.balance, { cents: false })})
             </label>
           ))}
         </div>
       )}
-      <button className="btn primary" style={{ marginTop: 12 }} onClick={save}>Add goal</button>
+      <div className="form-actions"><button className="btn primary" onClick={save}>Add goal</button></div>
     </div>
   )
 }
@@ -133,23 +134,23 @@ function WindfallCard({ w, targets, onChanged }: { w: Windfall; targets: { id: s
     await del(`/api/windfalls/${encodeURIComponent(w.id)}`); onChanged()
   }
   return (
-    <div className="row" style={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
-      <div className="row-main" style={{ minWidth: 200 }}>
+    <div className="row wrap" style={{ alignItems: 'flex-start', padding: 'var(--s-4) 0' }}>
+      <div className="row-main">
         <div className="row-title">{w.label} · {money(w.amount, { cents: false })}</div>
-        <div className="small muted">{niceDate(w.date)} · {w.status === 'planned' ? '✓ planned' : 'not planned yet'}</div>
-        <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
+        <div className="small muted">{niceDate(w.date)} · {w.status === 'planned' ? <span className="status good"><CircleCheck size={14} aria-hidden />planned</span> : 'not planned yet'}</div>
+        <div className="plan-lines">
           {plan.map((p, i) => (
-            <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <select className="input" style={{ maxWidth: 220 }} value={p.target} onChange={(e) => setPlan(plan.map((x, j) => j === i ? { ...x, target: e.target.value } : x))}>
+            <div key={i} className="plan-line">
+              <select className="input" value={p.target} onChange={(e) => setPlan(plan.map((x, j) => j === i ? { ...x, target: e.target.value } : x))} aria-label="Put it toward">
                 {targets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
               </select>
-              <input className="input" style={{ width: 110 }} inputMode="decimal" value={p.amount} onChange={(e) => setPlan(plan.map((x, j) => j === i ? { ...x, amount: e.target.value } : x))} aria-label={`Amount for ${labelOf(p.target)}`} />
-              <button className="link-btn" onClick={() => setPlan(plan.filter((_, j) => j !== i))} aria-label="Remove line">✕</button>
+              <input className="input amount" inputMode="decimal" value={p.amount} onChange={(e) => setPlan(plan.map((x, j) => j === i ? { ...x, amount: e.target.value } : x))} aria-label={`Amount for ${labelOf(p.target)}`} />
+              <button className="icon-btn" onClick={() => setPlan(plan.filter((_, j) => j !== i))} aria-label="Remove line"><X size={16} aria-hidden /></button>
             </div>
           ))}
         </div>
-        <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <button className="link-btn" onClick={() => setPlan([...plan, { target: 'fun', amount: '0' }])}>+ Add line</button>
+        <div className="form-actions" style={{ marginTop: 'var(--s-3)' }}>
+          <button className="link-btn" onClick={() => setPlan([...plan, { target: 'fun', amount: '0' }])}><Plus size={14} aria-hidden />Add line</button>
           <span className={`small ${Math.abs(total - w.amount) > 0.5 ? 'neg' : 'muted'}`}>{money(total, { cents: false })} of {money(w.amount, { cents: false })} split</span>
           <button className="btn small primary" onClick={save}>Save plan</button>
           <button className="link-btn" onClick={dismiss}>{confirm ? 'Tap again' : 'Not a windfall'}</button>
@@ -169,18 +170,20 @@ function SplitEditor({ split, targets, onSaved }: { split: { target: string; pct
   }
   return (
     <div>
-      {rows.map((r, i) => (
-        <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
-          <select className="input" style={{ maxWidth: 240 }} value={r.target} onChange={(e) => setRows(rows.map((x, j) => j === i ? { ...x, target: e.target.value } : x))}>
-            {targets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-          </select>
-          <input className="input" style={{ width: 80 }} inputMode="decimal" value={r.pct} onChange={(e) => setRows(rows.map((x, j) => j === i ? { ...x, pct: e.target.value } : x))} aria-label="Percent" />
-          <span className="muted">%</span>
-          <button className="link-btn" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label="Remove">✕</button>
-        </div>
-      ))}
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        <button className="link-btn" onClick={() => setRows([...rows, { target: 'fun', pct: '0' }])}>+ Add</button>
+      <div className="plan-lines">
+        {rows.map((r, i) => (
+          <div key={i} className="plan-line">
+            <select className="input" value={r.target} onChange={(e) => setRows(rows.map((x, j) => j === i ? { ...x, target: e.target.value } : x))} aria-label="Put it toward">
+              {targets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select>
+            <input className="input pct" inputMode="decimal" value={r.pct} onChange={(e) => setRows(rows.map((x, j) => j === i ? { ...x, pct: e.target.value } : x))} aria-label="Percent" />
+            <span className="muted">%</span>
+            <button className="icon-btn" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label="Remove"><X size={16} aria-hidden /></button>
+          </div>
+        ))}
+      </div>
+      <div className="form-actions" style={{ marginTop: 'var(--s-3)' }}>
+        <button className="link-btn" onClick={() => setRows([...rows, { target: 'fun', pct: '0' }])}><Plus size={14} aria-hidden />Add</button>
         <span className={`small ${Math.abs(total - 100) > 0.5 ? 'neg' : 'muted'}`}>{total}% of 100%</span>
         <button className="btn small" onClick={save} disabled={Math.abs(total - 100) > 0.5}>Save default split</button>
       </div>
@@ -205,10 +208,10 @@ export function Goals() {
 
       <div className="card section">
         <h2>Windfalls</h2>
-        <p className="muted small" style={{ marginTop: -4 }}>One-off money: bonuses, tax refunds, big one-time deposits. They're kept out of "normal month" numbers. Each one gets a suggested split from your default below. Money you split to a "Save for something" goal is added to that goal.</p>
+        <p className="muted small">One-off money: bonuses, tax refunds, big one-time deposits. They're kept out of "normal month" numbers. Each one gets a suggested split from your default below. Money you split to a "Save for something" goal is added to that goal.</p>
         {!wf.data ? <div className="empty">Loading…</div> : wf.data.items.length === 0 ? <div className="empty">No windfalls found.</div>
           : wf.data.items.map((w) => <WindfallCard key={w.id + (w.plan ? 'p' : '')} w={w} targets={targets} onChanged={reload} />)}
-        <h3 style={{ marginTop: 18 }}>Default split for new windfalls</h3>
+        <h3 style={{ marginTop: 'var(--s-8)' }}>Default split for new windfalls</h3>
         {wf.data && <SplitEditor split={wf.data.split} targets={targets} onSaved={reload} />}
       </div>
     </>

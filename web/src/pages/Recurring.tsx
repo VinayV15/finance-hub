@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { TrendingUp } from 'lucide-react'
 import { post, qs } from '../api'
 import { catColor, Num, Sparkline } from '../components/Viz'
 import { money, niceDate } from '../format'
@@ -20,7 +21,7 @@ const whenLabel = (d: string) => { const n = daysUntil(d); return n <= 0 ? 'toda
 
 export function BillAvatar({ b }: { b: Pick<Bill, 'name' | 'category'> }) {
   const w = b.name.replace(/[^A-Za-z ]/g, ' ').split(' ').filter(Boolean)
-  return <span className="avatar" style={{ background: catColor(b.category) }} aria-hidden>{((w[0]?.[0] || '?') + (w[1]?.[0] || '')).toUpperCase()}</span>
+  return <span className="avatar" style={{ '--av': catColor(b.category) } as React.CSSProperties} aria-hidden>{((w[0]?.[0] || '?') + (w[1]?.[0] || '')).toUpperCase()}</span>
 }
 
 export function Recurring() {
@@ -82,8 +83,8 @@ export function Recurring() {
               <button className="bill-name link-btn" onClick={() => openTxns(b)} title="See these charges">{b.name}</button>
               <div className="muted small">
                 {[b.cadence, b.account_name, `next ${niceDate(b.next_date)}`].filter(Boolean).join(' · ')}
-                {b.price_change && b.price_change > 0 && <span className="badge spend" style={{ marginLeft: 6 }}>▲ up {money(b.price_change)}</span>}
-                {b.variable && <span className="badge" style={{ marginLeft: 6 }}>amount varies</span>}
+                {b.price_change && b.price_change > 0 && <span className="badge spend"><TrendingUp size={12} aria-hidden />up {money(b.price_change)}</span>}
+                {b.variable && <span className="badge">amount varies</span>}
               </div>
               {b.note && <div className="muted small">{b.note}</div>}
             </div>

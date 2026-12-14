@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { ArrowDownRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, CircleAlert, Info } from 'lucide-react'
 import { qs } from '../api'
 import { GradDefs } from '../components/Charts'
+import { AXIS, GRID } from '../components/chartStyle'
 import { catColor, Num, Ring } from '../components/Viz'
 import { money, moneyShort, motionOK, niceDate, pct, periodRange } from '../format'
 import { useFetch, useRange } from '../hooks'
@@ -22,13 +24,13 @@ interface RecapData {
 
 const monthName = (m: string) => new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
 
-/** "▲ $120 vs Jul" — up is good for income/saved, bad for spending. */
+/** "up $120 vs Jul" with an arrow icon: up is good for income/saved, bad for spending. */
 function Delta({ now, then, label, upIsGood }: { now: number; then: number | null | undefined; label: string; upIsGood: boolean }) {
   if (then == null) return null
   const d = now - then
   if (Math.abs(d) < 1) return <span className="delta">same as {label}</span>
   const good = d > 0 === upIsGood
-  return <span className={`delta ${good ? 'up' : 'down'}`}>{d > 0 ? '▲' : '▼'} {money(Math.abs(d), { cents: false })} vs {label}</span>
+  return <span className={`delta ${good ? 'up' : 'down'}`}>{d > 0 ? <ArrowUpRight size={14} aria-label="Up" /> : <ArrowDownRight size={14} aria-label="Down" />}{money(Math.abs(d), { cents: false })} vs {label}</span>
 }
 
 export function Recap() {
@@ -56,17 +58,17 @@ export function Recap() {
           <h1>{monthName(data.month)}</h1>
           <div className="muted small">Your month in review{data.partial ? ' (still in progress)' : ''}.</div>
         </div>
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          <button className="btn small" disabled={idx >= data.months.length - 1} onClick={() => setMonth(data.months[idx + 1])} aria-label="Previous month">‹</button>
-          <select className="input" style={{ width: 170 }} value={data.month} onChange={(e) => setMonth(e.target.value)} aria-label="Month">
+        <div className="month-nav">
+          <button className="btn small" disabled={idx >= data.months.length - 1} onClick={() => setMonth(data.months[idx + 1])} aria-label="Previous month"><ChevronLeft size={16} aria-hidden /></button>
+          <select className="input" style={{ width: 176 }} value={data.month} onChange={(e) => setMonth(e.target.value)} aria-label="Month">
             {data.months.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}
           </select>
-          <button className="btn small" disabled={idx <= 0} onClick={() => setMonth(data.months[idx - 1])} aria-label="Next month">›</button>
+          <button className="btn small" disabled={idx <= 0} onClick={() => setMonth(data.months[idx - 1])} aria-label="Next month"><ChevronRight size={16} aria-hidden /></button>
         </div>
       </div>
 
       <div className="recap-hero card">
-        <Ring value={Math.max(rate || 0, 0)} size={132} stroke={12} color={(rate || 0) >= 0.2 ? 'var(--good)' : (rate || 0) > 0 ? 'var(--accent)' : 'var(--bad)'}
+        <Ring value={Math.max(rate || 0, 0)} size={128} stroke={8} color={(rate || 0) >= 0.2 ? 'var(--pos)' : (rate || 0) > 0 ? 'var(--accent)' : 'var(--neg)'}
               label={`Kept ${pct(rate)} of income`}>
           <span className="ring-stack"><span className="ring-pct big">{pct(rate)}</span><span className="muted small">of income kept</span></span>
         </Ring>
@@ -87,7 +89,7 @@ export function Recap() {
         <div className="card section">
           <h2>What stood out</h2>
           <div className="highlights">
-            {data.highlights.map((h, i) => <div key={i} className={`hl hl-${h.tone}`}><span className="hl-dot" aria-hidden>{h.tone === 'good' ? '✓' : h.tone === 'bad' ? '!' : '•'}</span><span>{h.text}</span></div>)}
+            {data.highlights.map((h, i) => <div key={i} className={`hl hl-${h.tone}`}><span className="hl-dot" aria-hidden>{h.tone === 'good' ? <Check size={14} /> : h.tone === 'bad' ? <CircleAlert size={14} /> : <Info size={14} />}</span><span>{h.text}</span></div>)}
           </div>
         </div>
       )}
@@ -111,16 +113,16 @@ export function Recap() {
         <div className="card">
           <h2>Day by day</h2>
           <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={data.daily} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap="18%">
+            <BarChart data={data.daily} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap="20%">
               <GradDefs />
-              <CartesianGrid vertical={false} stroke="var(--grid)" />
-              <XAxis dataKey="date" tickFormatter={(d) => String(+d.slice(8))} tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} minTickGap={8} />
-              <YAxis tickFormatter={moneyShort} tick={{ fill: 'var(--axis)', fontSize: 12.5 }} axisLine={false} tickLine={false} width={48} />
-              <Tooltip cursor={{ fill: 'var(--surface-2)' }} content={({ active, payload }) => active && payload?.length ? (
+              <CartesianGrid {...GRID} />
+              <XAxis dataKey="date" tickFormatter={(d) => String(+d.slice(8))} {...AXIS} minTickGap={8} tickMargin={8} />
+              <YAxis tickFormatter={moneyShort} {...AXIS} width={52} />
+              <Tooltip cursor={{ fill: 'var(--surface-2)', opacity: 0.6 }} content={({ active, payload }) => active && payload?.length ? (
                 <div className="tt"><div className="tt-head">{niceDate((payload[0].payload as { date: string }).date)}</div>
                   <div className="tt-row"><span>Spent</span><b className="num">{money(payload[0].value as number)}</b></div>
                   <div className="tt-hint">Click to see that day</div></div>) : null} />
-              <Bar dataKey="amount" fill="url(#g-spend)" radius={[6, 6, 2, 2]} isAnimationActive={motionOK} animationDuration={700} style={{ cursor: 'pointer' }}
+              <Bar dataKey="amount" fill="url(#g-spend)" radius={[2, 2, 0, 0]} isAnimationActive={motionOK} animationDuration={500} style={{ cursor: 'pointer' }}
                    onClick={(d: unknown) => { const day = (d as { payload?: { date: string } }).payload?.date; if (day) { range.setAccounts([]); range.setCustom(day, day); nav('/transactions') } }} />
             </BarChart>
           </ResponsiveContainer>
@@ -137,7 +139,7 @@ export function Recap() {
           <h2>Biggest purchases</h2>
           {data.biggest.length === 0 ? <div className="empty">No spending this month.</div> : data.biggest.map((b) => (
             <button key={b.txn_id} className="feed-row" onClick={() => toTxns({ q: b.name })}>
-              <span className="avatar" style={{ background: catColor(b.category) }} aria-hidden>{b.name.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || '?'}</span>
+              <span className="avatar" style={{ '--av': catColor(b.category) } as React.CSSProperties} aria-hidden>{b.name.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || '?'}</span>
               <span className="feed-main"><span className="feed-name">{b.name}</span><span className="feed-sub">{niceDate(b.date)} · {b.category}</span></span>
               <span className="feed-amt out">{money(b.amount)}</span>
             </button>
@@ -145,10 +147,10 @@ export function Recap() {
         </div>
         <div className="card">
           <h2>New this month</h2>
-          <p className="muted small" style={{ marginTop: -4 }}>Places you hadn't paid in the 12 months before.</p>
+          <p className="muted small">Places you hadn't paid in the 12 months before.</p>
           {data.new_merchants.length === 0 ? <div className="empty">Nothing new — all familiar places.</div> : data.new_merchants.map((n) => (
             <button key={n.name} className="feed-row" onClick={() => toTxns({ q: n.name })}>
-              <span className="avatar" style={{ background: catColor(n.category) }} aria-hidden>{n.name.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || '?'}</span>
+              <span className="avatar" style={{ '--av': catColor(n.category) } as React.CSSProperties} aria-hidden>{n.name.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || '?'}</span>
               <span className="feed-main"><span className="feed-name">{n.name}</span><span className="feed-sub">{n.category}{n.n > 1 ? ` · ${n.n} times` : ''}</span></span>
               <span className="feed-amt out">{money(n.amount)}</span>
             </button>
