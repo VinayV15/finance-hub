@@ -140,7 +140,7 @@ export interface ExpectedIncome { id: string; date: string; label: string; gross
 
 export interface EscrowReview {
   balance: number; balance_date: string; steps: { date: string; label: string; amount: number; balance: number }[]
-  after_tax: number; insurance_annual: number; insurance_next_due: string | null; next_year_bills: number
+  after_tax: number; tax_paid_on?: string | null; tax_in_balance?: boolean; insurance_annual: number; insurance_next_due: string | null; next_year_bills: number
   cushion: number; shortage: number; surplus: number; refund: number
   new_escrow_monthly: number; change_monthly: number; shortage_monthly: number
 }

@@ -60,7 +60,7 @@ function EscrowCard({ data, reload }: { data: PT; reload: () => void }) {
             <table className="data">
               <thead><tr><th>Date</th><th>What</th><th className="r">Amount</th><th className="r">Balance</th></tr></thead>
               <tbody>
-                <tr><td>{niceDate(r.balance_date)}</td><td>Balance today</td><td className="r">—</td><td className="r">{money(r.balance)}</td></tr>
+                <tr><td>{niceDate(r.balance_date)}</td><td>{r.tax_in_balance && r.tax_paid_on ? `Balance (tax paid ${niceDate(r.tax_paid_on)})` : 'Balance today'}</td><td className="r">—</td><td className="r">{money(r.balance)}</td></tr>
                 {r.steps.map((s, i) => (
                   <tr key={i}><td>{niceDate(s.date)}</td><td>{s.label}</td><td className={`r ${s.amount < 0 ? 'neg' : ''}`}>{money(s.amount, { sign: true })}</td><td className="r">{money(s.balance)}</td></tr>
                 ))}
@@ -73,9 +73,9 @@ function EscrowCard({ data, reload }: { data: PT; reload: () => void }) {
         <h2>Expected escrow review</h2>
         {!r ? <div className="empty">Enter your escrow balance to see what the next review will do.</div> : (
           <>
-            <p className="muted small">After the tax is paid, the account has to cover the next 12 months of tax and insurance ({money(r.next_year_bills, { cents: false })}) and keep a 2-month cushion ({money(r.cushion, { cents: false })}). A shortage is spread over 12 payments; a surplus of $50 or more is refunded.</p>
+            <p className="muted small">{r.tax_paid_on ? `This year's tax was paid ${niceDate(r.tax_paid_on)}. At the review, the account` : 'After the tax is paid, the account'} has to cover the next 12 months of tax and insurance ({money(r.next_year_bills, { cents: false })}) and keep a 2-month cushion ({money(r.cushion, { cents: false })}). A shortage is spread over 12 payments; a surplus of $50 or more is refunded.</p>
             <div className="tiles" style={{ marginTop: 'var(--s-4)' }}>
-              <div className="tile"><div className="label">Left after the tax payment</div><div className="value">{money(r.after_tax, { cents: false })}</div>
+              <div className="tile"><div className="label">{r.tax_paid_on ? (data.latest ? `Balance on ${niceDate(data.latest.due)}` : 'Balance at the review') : 'Left after the tax payment'}</div><div className="value">{money(r.after_tax, { cents: false })}</div>
                 <div className={`sub ${r.shortage ? 'neg' : 'pos'}`}>{r.shortage ? `${money(r.shortage, { cents: false })} below the cushion` : `${money(r.surplus, { cents: false })} above the cushion`}</div></div>
               <div className="tile"><div className="label">New escrow payment</div><div className="value">{money(r.new_escrow_monthly)}</div>
                 <div className={`sub ${r.change_monthly > 0 ? 'neg' : 'pos'}`}>{money(r.change_monthly, { sign: true })}/mo{r.shortage ? ` · includes ${money(r.shortage_monthly)} shortage catch-up` : ''}</div></div>

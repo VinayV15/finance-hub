@@ -103,7 +103,7 @@ const addMonth1 = (iso: string) => { const [y, m] = iso.split('-').map(Number); 
  * the next 12 months of tax + insurance and never drop below a cushion of 2 months (1/6 of a year's bills).
  * Deposits are the tax + insurance part of each monthly payment (PMI goes in and straight back out).
  */
-export function escrowReview(e: EscrowInputs, taxBill: { amount: number; due: string }, nextTax: number) {
+export function escrowReview(e: EscrowInputs, taxBill: { amount: number; due: string; paid_on?: string | null }, nextTax: number) {
   if (e.balance == null || !e.balance_date || e.taxes_monthly == null) return null
   const insMonthly = e.insurance_monthly || 0
   const insAnnual = e.insurance_annual || round(insMonthly * 12, 2)
@@ -111,12 +111,14 @@ export function escrowReview(e: EscrowInputs, taxBill: { amount: number; due: st
   const steps: { date: string; label: string; amount: number; balance: number }[] = []
   let bal = e.balance
   const add = (date: string, label: string, amount: number) => { bal = round(bal + amount, 2); steps.push({ date, label, amount: round(amount, 2), balance: bal }) }
-  // Walk from the balance date through the tax payment: monthly deposits on the 1st, the insurance premium if it
-  // comes due first, then the tax bill.
+  // Walk from the balance date through the bill's due date: monthly deposits on the 1st, the insurance premium if it
+  // comes due first, then the tax bill. If the tax was paid on or before the balance date, the balance already
+  // reflects it; if paid after, it comes out on the day it was paid.
+  const paidBefore = !!taxBill.paid_on && taxBill.paid_on <= e.balance_date
   const events: [string, string, number][] = []
   for (let d = addMonth1(e.balance_date); d <= taxBill.due; d = addMonth1(d)) events.push([d, 'Escrow deposit', deposit])
   if (e.insurance_next_due && e.insurance_next_due > e.balance_date && e.insurance_next_due <= taxBill.due) events.push([e.insurance_next_due, 'Homeowners insurance', -insAnnual])
-  events.push([taxBill.due, 'Property tax', -taxBill.amount])
+  if (!paidBefore) events.push([taxBill.paid_on || taxBill.due, 'Property tax', -taxBill.amount])
   events.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
   for (const [d, l, a] of events) add(d, l, a)
   const afterTax = bal
@@ -129,6 +131,7 @@ export function escrowReview(e: EscrowInputs, taxBill: { amount: number; due: st
   const newMonthly = round(base + pmi + shortage / 12, 2)
   return {
     balance: e.balance, balance_date: e.balance_date, steps, after_tax: afterTax,
+    tax_paid_on: taxBill.paid_on || null, tax_in_balance: paidBefore, // true: the opening balance is already after the tax
     insurance_annual: insAnnual, insurance_next_due: e.insurance_next_due ?? null,
     next_year_bills: round(yearBills, 2), cushion, shortage, surplus,
     refund: surplus >= 50 ? surplus : 0, // RESPA: a surplus of $50 or more comes back as a check
@@ -171,8 +174,8 @@ export function summary(cfg: PropTaxConfig | null, opts: {
   }
 
   const dueMd = cfg.due || '01-31'
-  const review = cfg.paid_by === 'escrow' && e && last && !last.paid_on
-    ? escrowReview(e, { amount: last.total, due: `${last.year + 1}-${dueMd}` }, next ? next.base.total : last.total)
+  const review = cfg.paid_by === 'escrow' && e && last
+    ? escrowReview(e, { amount: last.total, due: `${last.year + 1}-${dueMd}`, paid_on: last.paid_on }, next ? next.base.total : last.total)
     : null
   return {
     review,
